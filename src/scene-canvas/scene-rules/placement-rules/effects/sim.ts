@@ -1,6 +1,6 @@
-import type { GroundLayerSpec, GroundRippleZoneSpec, GroundOpacityCycle } from '../../../ground-shapes/types';
+import type { LayerSpec, GroundRippleZoneSpec, GroundOpacityCycle } from '../../../ground-shapes/types';
 
-export const FAR_FOREST_HAZE: GroundLayerSpec = {
+export const FAR_FOREST_HAZE: LayerSpec = {
   id: "far-forest-haze",
   sortY: 0,
   order: -2.85,
@@ -17,7 +17,7 @@ export const FAR_FOREST_HAZE: GroundLayerSpec = {
   }],
 };
 
-export const FAR_FOREST_LEFT: GroundLayerSpec = {
+export const FAR_FOREST_LEFT: LayerSpec = {
   id: "far-forest-left",
   sortY: 0,
   order: -3.5,
@@ -40,7 +40,7 @@ export const FAR_FOREST_LEFT: GroundLayerSpec = {
   },
 };
 
-export const FAR_FOREST_LEFT_2: GroundLayerSpec = {
+export const FAR_FOREST_LEFT_2: LayerSpec = {
   id: "far-forest-left-2",
   sortY: 0,
   order: -3.05,
@@ -98,7 +98,7 @@ export const FAR_FOREST_LEFT_2: GroundLayerSpec = {
   ],
 };
 
-export const FAR_FOREST_RIGHT: GroundLayerSpec = {
+export const FAR_FOREST_RIGHT: LayerSpec = {
   id: "far-forest-right",
   sortY: 0,
   order: -3.5,
@@ -121,7 +121,7 @@ export const FAR_FOREST_RIGHT: GroundLayerSpec = {
   },
 };
 
-export const FAR_FOREST_RIGHT_2: GroundLayerSpec = {
+export const FAR_FOREST_RIGHT_2: LayerSpec = {
   id: "far-forest-right-2",
   sortY: 0,
   order: -3.05,
@@ -144,7 +144,7 @@ export const FAR_FOREST_RIGHT_2: GroundLayerSpec = {
   },
 };
 
-export const MID_FOREST_LEFT: GroundLayerSpec = {
+export const MID_FOREST_LEFT: LayerSpec = {
   id: "mid-forest-left",
   sortY: 0,
   order: 0,
@@ -200,7 +200,7 @@ export const MID_FOREST_LEFT: GroundLayerSpec = {
   ],
 };
 
-export const BLOWING_SNOW: GroundLayerSpec = {
+export const BLOWING_SNOW: LayerSpec = {
   // Snow blown off the right slab's ridge, sweeping down toward the viewer; drawn in front of every layer.
   id: "blowing-snow",
   sortY: 14,
@@ -254,7 +254,7 @@ export const WATER_SIDE_OPACITY: GroundOpacityCycle = {
   seed: 17,
 };
 
-export const WATER_SIDE_LEFT: GroundLayerSpec = {
+export const WATER_SIDE_LEFT: LayerSpec = {
   id: "water-side-left",
   sortY: 0,
   order: -8,
@@ -279,7 +279,7 @@ export const WATER_SIDE_LEFT: GroundLayerSpec = {
   occlusion: { reach: 0.004, strength: 0.025, skew: 0.5, below: false },
 };
 
-export const WATER_SIDE_RIGHT: GroundLayerSpec = {
+export const WATER_SIDE_RIGHT: LayerSpec = {
   id: "water-side-right",
   sortY: 0,
   order: -8,
@@ -304,7 +304,7 @@ export const WATER_SIDE_RIGHT: GroundLayerSpec = {
   occlusion: { reach: 0.004, strength: 0.025, skew: 0.5, below: false },
 };
 
-export const WATER_RIPPLES: GroundLayerSpec = {
+export const WATER_RIPPLES: LayerSpec = {
   // Drawn before every snow layer, so the banks cover any ripple that strays onto them.
   id: "water-ripples",
   sortY: 0,
@@ -313,7 +313,7 @@ export const WATER_RIPPLES: GroundLayerSpec = {
   rippleZones: [WATER_RIPPLE_ZONE],
 };
 
-export const WATER_PUFFS: GroundLayerSpec = {
+export const WATER_PUFFS: LayerSpec = {
   id: "water-puffs",
   sortY: 0,
   // Above the far hills; the closer foreground layers can still cover the foam.

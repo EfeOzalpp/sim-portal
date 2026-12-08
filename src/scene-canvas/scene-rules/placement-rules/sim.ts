@@ -9,6 +9,8 @@ import {
   BACK_FAR_LEFT_SHORE_PATCH,
   BACK_FAR_LEFT_HILL,
   WATERFALL,
+  WATERFALL_2,
+  MIDDLE_ISLAND,
   BACK_FAR_RIGHT,
   BACK_FAR_RIGHT_SHORE,
   BACK_FAR_RIGHT_SHORE_PATH,
@@ -18,9 +20,12 @@ import {
   BACK_MID_LEFT,
   BACK_MID_LEFT_PATCH,
   LEFT_HILL_FAR,
+  LEFT_HILL_WATER_PATCH,
+  LEFT_HILL_PATCH,
   LEFT_HILL_CLOSE,
   RIGHT_HILL_CLOSE,
   RIGHT_HILL_FAR,
+  RIGHT_HILL_CLOSE_2,
 } from './ground-shapes/sim';
 import {
   BLOWING_SNOW,
@@ -38,9 +43,9 @@ export const SIM_PLACEMENTS: ScenePlacementRules = {
   // x: canvas fraction. y: ground rows below the horizon (0 = horizon).
   // Keep assembly order explicit; sortY/order control depth within the renderer.
   groundLayers: [
-    WATER_RIPPLES,
+    // WATER_RIPPLES,
     // FAR_FOREST_HAZE,
-    BACKGROUND_VERY_FAR,
+    // BACKGROUND_VERY_FAR,
     BACK_FAR_LEFT_SHORE,
     BACK_FAR_LEFT,
     // BACK_FAR_LEFT_MID,
@@ -49,6 +54,9 @@ export const SIM_PLACEMENTS: ScenePlacementRules = {
     BACK_FAR_LEFT_SHORE_PATCH,
     BACK_FAR_LEFT_HILL,
     WATERFALL,
+    WATERFALL_2,
+    // WATERFALL_3,
+    MIDDLE_ISLAND,
     BACK_FAR_RIGHT,
     BACK_FAR_RIGHT_SHORE,
     // BACK_FAR_RIGHT_SHORE_PATH,
@@ -57,10 +65,13 @@ export const SIM_PLACEMENTS: ScenePlacementRules = {
     BACK_FAR_RIGHT_PATCH_2,
     BACK_MID_LEFT,
     BACK_MID_LEFT_PATCH,
+    LEFT_HILL_WATER_PATCH,
     LEFT_HILL_FAR,
+    LEFT_HILL_PATCH,
     LEFT_HILL_CLOSE,
-    RIGHT_HILL_CLOSE,
+    // RIGHT_HILL_CLOSE,
     RIGHT_HILL_FAR,
+    RIGHT_HILL_CLOSE_2,
     BLOWING_SNOW,
   ].map(layer => layer.drops?.length ? { ...layer, dropsPass: { sortY: 0, order: -9 } } : layer),
 

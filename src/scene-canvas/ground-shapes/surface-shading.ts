@@ -4,8 +4,9 @@
 import { mixRgb, rgbaCss } from "../modifiers/index";
 import type { RGB, SceneLightContext } from "../modifiers/index";
 import { shadowSizeBasis } from "../shared/sceneSizing";
-import { clamp01, lerp, traceOpenPath, type Bounds } from "./shared/geometry";
+import { buildOutline, clamp01, lerp, traceOpenPath, type Bounds } from "./shared/geometry";
 import { compositeOnto, offscreenContext } from "./shared/offscreen";
+import { paintOutlineShadow, withShadowFade } from "./outline-shadow";
 import type { GroundPlump, GroundShadowAnchor, ResolvedDrop, ResolvedShadowSpot, ResolvedShadowStroke } from "./types";
 
 // An oval lit core faces the light; shadow wraps around the far side and the base.
@@ -93,17 +94,17 @@ function paintUniformRim(ctx: CanvasRenderingContext2D, outline: Path2D, b: Boun
   const extent = Math.abs(ux) * (b.right - b.left) / 2 + Math.abs(uy) * (b.bottom - b.top) / 2;
   const reach = Math.max(4, Math.min(b.right - b.left, b.bottom - b.top) * 0.18 * plump);
   const rim = mixRgb(base, light.lightColor, 0.75);
-  const passes = 8;
+  const edgeAlpha = Math.min(1, (1 - Math.pow(1 - (0.9 * plump) / 8, 8)) / 0.87);
   const g = ctx.createLinearGradient(cx + ux * extent, cy + uy * extent, cx, cy);
-  g.addColorStop(0, rgbaCss(rim, (0.9 * plump) / passes));
+  g.addColorStop(0, rgbaCss(rim, edgeAlpha));
   g.addColorStop(1, rgbaCss(rim, 0));
+  const scale = ctx.getTransform().a || 1;
   ctx.save();
   ctx.lineJoin = "round";
   ctx.strokeStyle = g;
-  for (let i = passes; i >= 1; i--) {
-    ctx.lineWidth = reach * 2 * (i / passes);
-    ctx.stroke(outline);
-  }
+  ctx.lineWidth = reach;
+  ctx.filter = `blur(${((reach / 3) * scale).toFixed(2)}px)`;
+  ctx.stroke(outline);
   ctx.restore();
 }
 
@@ -137,7 +138,11 @@ export function paintShadowSpot(
   canvasH: number
 ) {
   if (spot.kind === "stroke") {
-    paintStrokeShadow(ctx, spot, shadow, y, shadowSizeBasis(spot, canvasW, canvasH));
+    const basis = shadowSizeBasis(spot, canvasW, canvasH);
+    const paint = (target: CanvasRenderingContext2D) =>
+      spot.closed ? paintOutlineShadow(target, spot, shadow, y, basis) : paintStrokeShadow(target, spot, shadow, y, basis);
+    if (spot.fade) withShadowFade(ctx, spot.fade, y, canvasW, canvasH, paint);
+    else paint(ctx);
     return;
   }
   const top = y(spot.topRow);
@@ -245,8 +250,7 @@ function paintFlatRibbon(
   roundEnd: number
 ) {
   if (samples.length < 2) return;
-  const { left, right } = ribbonEdges(samples, width);
-  const caps = ribbonCaps(samples, left, right, width, roundStart, roundEnd);
+  const { left, right, caps } = ribbonShape(samples, width, roundStart, roundEnd);
   const outline = [...caps.start, ...left, ...caps.end, ...[...right].reverse()];
   ctx.save();
   ctx.fillStyle = color;
@@ -277,8 +281,9 @@ function paintLeveledRibbon(
   if (samples.length < 2) return;
   const blurPx = (k: number) => profileValue(profile, k, (a) => (a.blur !== undefined ? a.blur * sizeBasisPx : fallbackBlurPx));
   const width = (k: number) => profileHeight(profile, k) * sizeBasisPx;
-  const { left, right } = ribbonEdges(samples, width);
-  const caps = ribbonCaps(samples, left, right, width, roundStart, roundEnd);
+  const shape = ribbonShape(samples, width, roundStart, roundEnd);
+  const { left, right, caps } = shape;
+  samples = shape.body;
   const blurs = samples.map((s) => blurPx(s.k));
   const lo = Math.min(...blurs);
   const hi = Math.max(...blurs);
@@ -374,6 +379,10 @@ interface Sample {
 
 // Flattens the open path into evenly-weighted samples with their position k along its length.
 function sampleOpenPath(path: Parameters<typeof traceOpenPath>[0], y: (row: number) => number): Sample[] {
+  return sampleTrace((pen) => traceOpenPath(path, y, pen));
+}
+
+function sampleTrace(trace: (pen: Pick<CanvasPath, "moveTo" | "lineTo" | "quadraticCurveTo">) => void): Sample[] {
   const pts: { x: number; y: number }[] = [];
   let cx = 0;
   let cy = 0;
@@ -398,7 +407,7 @@ function sampleOpenPath(path: Parameters<typeof traceOpenPath>[0], y: (row: numb
       cy = yy;
     },
   } as unknown as CanvasPath;
-  traceOpenPath(path, y, recorder);
+  trace(recorder);
 
   const lengths = [0];
   for (let i = 1; i < pts.length; i++) {
@@ -406,6 +415,99 @@ function sampleOpenPath(path: Parameters<typeof traceOpenPath>[0], y: (row: numb
   }
   const total = Math.max(1e-6, lengths[lengths.length - 1]);
   return pts.map((pt, i) => ({ ...pt, k: lengths[i] / total }));
+}
+
+// One outline edge of a stroke shadow, as screen points with their position k along it and the unit normal pointing
+// away from the shadow. "left" and "right" are taken facing along the shadow's path, from its first point to its last.
+// A closed shadow gives its outline from point `from` to point `to` instead.
+export function shadowStrokeEdge(
+  spot: ResolvedShadowSpot,
+  side: "left" | "right",
+  y: (row: number) => number,
+  canvasW: number,
+  canvasH: number,
+  from?: number,
+  to?: number
+): { x: number; y: number; k: number; nx: number; ny: number }[] | null {
+  if (spot.kind !== "stroke" || spot.path.length < 2) return null;
+  if (spot.closed) return closedShadowRun(spot, y, from, to);
+  const basis = shadowSizeBasis(spot, canvasW, canvasH);
+  const shaped = spot.profile?.filter((a): a is ShapeAnchor => a.height !== undefined);
+  const width = (k: number) => (shaped?.length ? profileHeight(shaped, k) : spot.height) * basis;
+  const samples = sampleOpenPath(spot.path, y);
+  if (samples.length < 2) return null;
+  const sign = side === "left" ? -1 : 1;
+  return samples.map((s, i) => {
+    const a = samples[Math.max(0, i - 1)];
+    const b = samples[Math.min(samples.length - 1, i + 1)];
+    const len = Math.max(1e-6, Math.hypot(b.x - a.x, b.y - a.y));
+    const nx = (-(b.y - a.y) / len) * sign;
+    const ny = ((b.x - a.x) / len) * sign;
+    const half = Math.max(0, width(s.k)) / 2;
+    return { x: s.x + nx * half, y: s.y + ny * half, k: s.k, nx, ny };
+  });
+}
+
+function closedShadowRun(spot: ResolvedShadowStroke, y: (row: number) => number, from = 0, to = spot.path.length - 1) {
+  const n = spot.path.length;
+  if (n < 3) return null;
+  const a = Math.max(0, Math.min(n - 2, Math.round(from)));
+  const b = Math.max(a + 1, Math.min(n - 1, Math.round(to)));
+  const samples = sampleTrace((pen) => buildOutline(spot.path, y).traceRun(a, b, pen));
+  if (samples.length < 2) return null;
+  let area = 0;
+  for (let i = 0; i < n; i++) {
+    const p = spot.path[i];
+    const q = spot.path[(i + 1) % n];
+    area += p.x * y(q.row) - q.x * y(p.row);
+  }
+  const out = area >= 0 ? 1 : -1;
+  return samples.map((s, i) => {
+    const p = samples[Math.max(0, i - 1)];
+    const q = samples[Math.min(samples.length - 1, i + 1)];
+    const len = Math.max(1e-6, Math.hypot(q.x - p.x, q.y - p.y));
+    return { x: s.x, y: s.y, k: s.k, nx: ((q.y - p.y) / len) * out, ny: (-(q.x - p.x) / len) * out };
+  });
+}
+
+// A stroke shadow's whole outline as painted, both sides and both rounded ends, walking once around it: screen points
+// with their position k along the shadow's line and the unit normal pointing out of the shadow.
+export function shadowStrokeOutline(
+  spot: ResolvedShadowSpot,
+  y: (row: number) => number,
+  canvasW: number,
+  canvasH: number
+): { x: number; y: number; k: number; nx: number; ny: number }[] | null {
+  if (spot.kind !== "stroke" || spot.path.length < 2) return null;
+  const basis = shadowSizeBasis(spot, canvasW, canvasH);
+  const shaped = spot.profile?.filter((a): a is ShapeAnchor => a.height !== undefined);
+  const width = (k: number) => (shaped?.length ? profileHeight(shaped, k) : spot.height) * basis;
+  const samples = sampleOpenPath(spot.path, y);
+  if (samples.length < 2) return null;
+  const fallbackRound = spot.flat || shaped?.some((a) => a.blur !== undefined) ? 0 : 1;
+  const { body, left, right, caps } = ribbonShape(samples, width, spot.round?.start ?? fallbackRound, spot.round?.end ?? fallbackRound);
+  const m = body.length;
+  const raw = [
+    ...left.map((p, i) => ({ ...p, k: body[i].k })),
+    ...caps.end.map((p) => ({ ...p, k: body[m - 1].k })),
+    ...right.map((p, i) => ({ ...p, k: body[i].k })).reverse(),
+    ...caps.start.map((p) => ({ ...p, k: body[0].k })),
+  ];
+  const pts = raw.filter((p, i) => i === 0 || Math.hypot(p.x - raw[i - 1].x, p.y - raw[i - 1].y) > 1e-3);
+  if (pts.length < 3) return null;
+  let area = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % pts.length];
+    area += a.x * b.y - b.x * a.y;
+  }
+  const out = area >= 0 ? 1 : -1;
+  return pts.map((p, i) => {
+    const a = pts[(i - 1 + pts.length) % pts.length];
+    const b = pts[(i + 1) % pts.length];
+    const len = Math.max(1e-6, Math.hypot(b.x - a.x, b.y - a.y));
+    return { ...p, nx: ((b.y - a.y) / len) * out, ny: (-(b.x - a.x) / len) * out };
+  });
 }
 
 function ribbonEdges(samples: readonly Sample[], width: (k: number) => number) {
@@ -426,41 +528,51 @@ function ribbonEdges(samples: readonly Sample[], width: (k: number) => number) {
 
 const CAP_STEPS = 12;
 
-// Semi-elliptical end caps: `round` scales how far each bulges past its endpoint (1 = semicircle).
-// Start cap runs right edge -> left edge, end cap left edge -> right edge, both around the outside.
-function ribbonCaps(
-  samples: readonly Sample[],
-  left: readonly { x: number; y: number }[],
-  right: readonly { x: number; y: number }[],
-  width: (k: number) => number,
-  roundStart: number,
-  roundEnd: number
-) {
-  const cap = (c: Sample, inner: Sample, from: { x: number; y: number }, to: { x: number; y: number }, half: number, round: number) => {
+// Semi-elliptical end caps that round off the line's own ends instead of reaching past them: each cap starts where
+// the line is `round` × its local half-width from the endpoint, takes the profile's width there, and its tip lands
+// on the endpoint (1 = semicircle). Returns the band's edges along the remaining body plus the two caps; the start
+// cap runs right edge -> left edge, the end cap left edge -> right edge, both around the outside.
+function ribbonShape(samples: readonly Sample[], width: (k: number) => number, roundStart: number, roundEnd: number) {
+  const n = samples.length;
+  const tipStart = samples[0];
+  const tipEnd = samples[n - 1];
+  const gap = (a: Sample, b: Sample) => Math.hypot(a.x - b.x, a.y - b.y);
+  let i = 0;
+  if (roundStart > 0) while (i < n - 2 && gap(tipStart, samples[i]) < (roundStart * width(samples[i].k)) / 2) i++;
+  let j = n - 1;
+  if (roundEnd > 0) while (j > i + 1 && gap(tipEnd, samples[j]) < (roundEnd * width(samples[j].k)) / 2) j--;
+  const body = samples.slice(i, j + 1);
+  const { left, right } = ribbonEdges(body, width);
+  const m = body.length;
+  const cap = (c: Sample, inner: Sample, tip: Sample, from: { x: number; y: number }, to: { x: number; y: number }) => {
+    const half = Math.max(0, width(c.k)) / 2;
     const len = Math.max(1e-6, Math.hypot(c.x - inner.x, c.y - inner.y));
     const ux = (c.x - inner.x) / len;
     const uy = (c.y - inner.y) / len;
     const ax = (from.x - c.x) / Math.max(1e-6, half);
     const ay = (from.y - c.y) / Math.max(1e-6, half);
-    const out = Math.max(0, round) * half;
+    const out = gap(c, tip);
     if (half < 0.5 || out < 0.5) return [from, to];
-    return Array.from({ length: CAP_STEPS + 1 }, (_, i) => {
-      const t = (i / CAP_STEPS) * Math.PI;
+    return Array.from({ length: CAP_STEPS + 1 }, (_, s) => {
+      const t = (s / CAP_STEPS) * Math.PI;
       return { x: c.x + ax * half * Math.cos(t) + ux * out * Math.sin(t), y: c.y + ay * half * Math.cos(t) + uy * out * Math.sin(t) };
     });
   };
-  const n = samples.length;
   return {
-    start: cap(samples[0], samples[1], right[0], left[0], width(0) / 2, roundStart),
-    end: cap(samples[n - 1], samples[n - 2], left[n - 1], right[n - 1], width(1) / 2, roundEnd),
+    body,
+    left,
+    right,
+    caps: {
+      start: cap(body[0], body[1], tipStart, right[0], left[0]),
+      end: cap(body[m - 1], body[m - 2], tipEnd, left[m - 1], right[m - 1]),
+    },
   };
 }
 
 // Outlines a band around the samples, half its local width on each side, with rounded end caps.
 function traceRibbon(ctx: CanvasRenderingContext2D, samples: readonly Sample[], width: (k: number) => number, roundStart: number, roundEnd: number) {
   if (samples.length < 2) return;
-  const { left, right } = ribbonEdges(samples, width);
-  const caps = ribbonCaps(samples, left, right, width, roundStart, roundEnd);
+  const { left, right, caps } = ribbonShape(samples, width, roundStart, roundEnd);
   ctx.moveTo(left[0].x, left[0].y);
   for (const pt of left) ctx.lineTo(pt.x, pt.y);
   for (const pt of caps.end) ctx.lineTo(pt.x, pt.y);

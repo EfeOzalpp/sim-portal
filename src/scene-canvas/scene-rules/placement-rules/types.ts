@@ -3,7 +3,7 @@
 import type { DeviceType } from "../../shared/responsiveness";
 import type { ShapeName } from "../shapeCatalog";
 import type { RuntimePreset } from "../runtimePreset";
-import type { GroundLayerSpec } from "../../ground-shapes/types";
+import type { LayerSpec } from "../../ground-shapes/types";
 import type { LoneTreeSpec } from "../../ground-shapes/tree/types";
 
 export type DeviceCount = Partial<Record<DeviceType, number>>;
@@ -75,7 +75,7 @@ export interface ProceduralZonePlacementPreset {
 export type ScenePlacementRules = ScenePlacementRuleMap & {
   preset?: ProceduralZonePlacementPreset;
   // Hand-authored ground surfaces, layered with shapes by their ridge row.
-  groundLayers?: readonly GroundLayerSpec[];
+  groundLayers?: readonly LayerSpec[];
   // Hand-placed detailed trees, each its own field item.
   loneTrees?: readonly LoneTreeSpec[];
   runtimePreset?: RuntimePreset<ScenePlacementRuleMap>;

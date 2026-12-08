@@ -51,7 +51,7 @@ export const SIM_BACKGROUND_DARK: BackgroundSpec = {
       { k: "visualHorizon", rgba: "rgb(140, 106, 122)", blendToNext: false },
       // ground: night water, reflecting the sky far away and darker up close; snow shapes sit on top
       { k: "visualHorizon", rgba: "rgb(84, 88, 128)", blendFromPrevious: false },
-      { k: 1, rgba: "rgb(40, 60, 104)" }
+      { k: 1, rgba: "rgb(40, 60, 94)" }
     ] as const,
   },
   shapes: [

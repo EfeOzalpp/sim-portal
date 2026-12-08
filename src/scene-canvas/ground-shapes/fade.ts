@@ -1,11 +1,75 @@
 // src/scene-canvas/ground-shapes/fade.ts
 
-import { clamp01, type Bounds } from "./shared/geometry";
+import { clamp01, traceOpenPath, type Bounds } from "./shared/geometry";
 import { compositeOnto, offscreenContext } from "./shared/offscreen";
-import type { GroundFade, GroundLineFade } from "./types";
+import type { GroundFade, GroundLineFade, ResolvedLineFade, ResolvedPathFade } from "./types";
+
+const FAR = 100000;
+
+// Erases the side of the line that `toward` is on. The line's ends extend straight along their tangents, and the
+// shape closes far out on that side, so the soft edge only ever runs along the line itself.
+export function applyPathFade(ctx: CanvasRenderingContext2D, fade: ResolvedPathFade, y: (row: number) => number, canvasH: number) {
+  const path = fade.path;
+  if (path.length < 2 || fade.strength <= 0) return;
+  const mask = offscreenContext("fade-path", ctx);
+  if (!mask) return;
+  const at = (p: { x: number; row: number }) => ({ x: p.x, y: y(p.row) });
+  const unit = (dx: number, dy: number) => {
+    const len = Math.hypot(dx, dy) || 1;
+    return { x: dx / len, y: dy / len };
+  };
+  const first = at(path[0]);
+  const last = at(path[path.length - 1]);
+  const startDir = unit(first.x - at(path[1].curve ?? path[1]).x, first.y - at(path[1].curve ?? path[1]).y);
+  const lastIn = at(path[path.length - 1].curve ?? path[path.length - 2]);
+  const endDir = unit(last.x - lastIn.x, last.y - lastIn.y);
+  const startFar = { x: first.x + startDir.x * FAR, y: first.y + startDir.y * FAR };
+  const endFar = { x: last.x + endDir.x * FAR, y: last.y + endDir.y * FAR };
+  const chord = unit(endFar.x - startFar.x, endFar.y - startFar.y);
+  const vertical = fade.toward === "up" || fade.toward === "down";
+  const sign = fade.toward === "left" || fade.toward === "up" ? -1 : 1;
+  const side = sign * (vertical ? chord.x : -chord.y) >= 0 ? 1 : -1;
+  const nx = -chord.y * side * FAR;
+  const ny = chord.x * side * FAR;
+
+  const deviceScale = ctx.getTransform().a || 1;
+  mask.save();
+  mask.translate(-FAR * 4, 0);
+  mask.beginPath();
+  mask.moveTo(startFar.x, startFar.y);
+  traceOpenPath(path, y, {
+    moveTo: (px, py) => mask.lineTo(px, py),
+    lineTo: (px, py) => mask.lineTo(px, py),
+    quadraticCurveTo: (cx, cy, px, py) => mask.quadraticCurveTo(cx, cy, px, py),
+  });
+  mask.lineTo(endFar.x, endFar.y);
+  mask.lineTo(endFar.x + nx, endFar.y + ny);
+  mask.lineTo(startFar.x + nx, startFar.y + ny);
+  mask.closePath();
+  mask.fillStyle = "#000";
+  mask.shadowColor = `rgba(0,0,0,${fade.strength})`;
+  mask.shadowBlur = fade.blur * canvasH * deviceScale;
+  mask.shadowOffsetX = FAR * 4 * deviceScale;
+  mask.fill();
+  mask.restore();
+  compositeOnto(ctx, mask, "destination-out");
+}
 
 // Line fades here carry canvas pixels, not path units.
 export type ScreenFade = GroundFade | GroundLineFade;
+
+// A line fade in screen pixels, with `to` turned around `from` by its angle.
+export function screenLineFade(f: ResolvedLineFade, y: (row: number) => number): ScreenFade {
+  const from = { x: f.from.x, y: y(f.from.row) };
+  let to = { x: f.to.x, y: y(f.to.row) };
+  if (f.angle) {
+    const rad = (f.angle * Math.PI) / 180;
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    to = { x: from.x + dx * Math.cos(rad) - dy * Math.sin(rad), y: from.y + dx * Math.sin(rad) + dy * Math.cos(rad) };
+  }
+  return { from, to, curve: f.curve, stops: f.stops, strength: f.strength };
+}
 
 const FADE_EDGE: ReadonlyArray<readonly [number, number]> = [[0, 0], [0.4, 0.1], [0.7, 0.4], [1, 1]];
 

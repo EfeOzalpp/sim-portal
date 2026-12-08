@@ -2,7 +2,7 @@
 
 import type { GridMetrics } from "../grid-layout/gridMetrics";
 import type { PlacedItem } from "../scene-logic/types";
-import type { GroundBlowingSnowSpec, GroundFade, GroundForestSpec, GroundLayerPayload, GroundPuffSpec, ResolvedBlowingSnow, ResolvedPuff, ResolvedRippleZone, GroundLayerSpec, GroundLineFade, GroundPoint, GroundShadowSpot, ResolvedGroundPoint, ResolvedForest, ResolvedLineFade, ResolvedShadowSpot } from "./types";
+import type { GroundBlowingSnowSpec, GroundFade, GroundForestSpec, GroundLayerPayload, GroundPuffSpec, ResolvedBlowingSnow, ResolvedPuff, ResolvedRippleZone, LayerSpec, GroundLineFade, GroundPathFade, GroundPoint, GroundShadowRagged, GroundShadowSpot, GroundStreak, ResolvedStreak, ResolvedGroundPoint, ResolvedForest, ResolvedLineFade, ResolvedPathFade, ResolvedShadowSpot } from "./types";
 
 export function horizonRow(rowHeights: number[]) {
   if (rowHeights.length < 1) return 0;
@@ -14,6 +14,12 @@ function resolvePoints(points: readonly GroundPoint[], canvasW: number, h0: numb
   const path: ResolvedGroundPoint[] = [];
   points.forEach((pt, i) => {
     const resolved: ResolvedGroundPoint = { x: pt.x * canvasW, row: h0 + pt.y, round: pt.round, smooth: pt.smooth, line: pt.line, soft: pt.soft };
+    if (pt.distort !== undefined) {
+      const d = typeof pt.distort === "number" ? { amount: pt.distort } : pt.distort;
+      resolved.distort = { amount: d.amount ?? 0.02, waves: Math.max(0.5, d.waves ?? 5), seed: d.seed ?? i + 1 };
+    }
+    if (pt.oscX) resolved.oscX = { ...pt.oscX, min: pt.oscX.min * canvasW, max: pt.oscX.max * canvasW };
+    if (pt.oscY) resolved.oscY = pt.oscY;
     if (pt.curve === "smooth") {
       const prev = path[i - 1];
       if (prev) {
@@ -28,9 +34,49 @@ function resolvePoints(points: readonly GroundPoint[], canvasW: number, h0: numb
   return path;
 }
 
-function resolveShadow(spot: GroundShadowSpot, canvasW: number, h0: number): ResolvedShadowSpot {
+function resolveOutlineStreak(
+  outline: NonNullable<GroundStreak["outline"]>,
+  layerPath: readonly GroundPoint[],
+  canvasW: number,
+  h0: number
+): NonNullable<ResolvedStreak["outline"]> {
+  const full = resolvePoints(layerPath, canvasW, h0);
+  let area = 0;
+  for (let i = 0; i < full.length; i++) {
+    const a = full[i];
+    const b = full[(i + 1) % full.length];
+    area += a.x * b.row - b.x * a.row;
+  }
+  const from = Math.max(0, Math.min(full.length - 1, Math.round(outline.from)));
+  const to = Math.max(from, Math.min(full.length - 1, Math.round(outline.to)));
+  const path = full.slice(from, to + 1).map((pt, i) => (i === 0 ? { ...pt, curve: undefined, smooth: undefined } : pt));
+  return {
+    path,
+    from,
+    to,
+    inside: area >= 0 ? 1 : -1,
+    offset: Array.isArray(outline.offset) ? [...outline.offset].sort((a, b) => a.k - b.k) : (outline.offset as number | undefined) ?? 0,
+    shift: outline.shift ?? 0,
+    shiftX: outline.shiftX ?? 0,
+    shiftY: outline.shiftY ?? 0,
+  };
+}
+
+function resolveRagged(rag: number | GroundShadowRagged, index: number) {
+  const r = typeof rag === "number" ? { amount: rag } : rag;
+  return {
+    amount: Math.max(0, Math.min(1, r.amount ?? 0.5)),
+    scale: Math.max(0.05, r.scale ?? 1.2),
+    satellites: Math.max(0, Math.min(1, r.satellites ?? 0.5)),
+    seed: r.seed ?? index + 7,
+  };
+}
+
+function resolveShadow(spot: GroundShadowSpot, canvasW: number, h0: number, index: number): ResolvedShadowSpot {
   if ("path" in spot) {
     const pct = (v: number) => v / 100;
+    const tex = spot.texture;
+    const greenColor = tex?.greenColor ?? { r: 97, g: 122, b: 116 };
     return {
       kind: "stroke",
       grow: spot.grow ?? true,
@@ -47,10 +93,38 @@ function resolveShadow(spot: GroundShadowSpot, canvasW: number, h0: number): Res
         typeof spot.strength === "object"
           ? { start: spot.strength.start ?? 0.5, end: spot.strength.end ?? 0.5 }
           : { start: spot.strength ?? 0.5, end: spot.strength ?? 0.5 },
-      within: spot.within,
+      within: spot.within === undefined ? undefined : typeof spot.within === "number" ? [spot.within] : spot.within,
+      exclude: spot.exclude === undefined ? undefined : typeof spot.exclude === "number" ? [spot.exclude] : spot.exclude,
+      intersection: spot.intersection,
       flat: spot.flat === true,
+      closed: spot.closed === true,
+      fade: spot.fade ? (resolveFade(spot.fade, canvasW, h0) as ResolvedLineFade) : undefined,
+      ignoreFade: spot.ignoreFade === undefined ? undefined : typeof spot.ignoreFade === "number" ? [spot.ignoreFade] : spot.ignoreFade,
       color: spot.color,
       darkColor: spot.darkColor,
+      texture: tex
+        ? {
+            seed: tex.seed ?? index,
+            grain: Math.max(0, Math.min(1, tex.grain ?? 0.25)),
+            size: Math.max(0.01, tex.size ?? 0.15),
+            density: Math.max(0, Math.min(1, tex.density ?? 0.5)),
+            green: Math.max(0, Math.min(1, tex.green ?? 0)),
+            greenScale: Math.max(0.1, tex.greenScale ?? 2),
+            greenColor,
+            darkGreenColor:
+              tex.darkGreenColor ??
+              (tex.greenColor
+                ? { r: Math.round(greenColor.r * 0.45), g: Math.round(greenColor.g * 0.45), b: Math.round(greenColor.b * 0.45) }
+                : { r: 47, g: 63, b: 78 }),
+            angle: tex.angle,
+            stretch: Math.max(0.2, tex.stretch ?? 1),
+            perspective: Math.max(0.1, tex.perspective ?? 1),
+          }
+        : undefined,
+      ragged: spot.ragged !== undefined && !spot.closed ? resolveRagged(spot.ragged, index) : undefined,
+      haze: Math.max(0, Math.min(1, spot.haze ?? 0)),
+      hazeColor: spot.hazeColor,
+      darkHazeColor: spot.darkHazeColor,
     };
   }
   return {
@@ -65,7 +139,15 @@ function resolveShadow(spot: GroundShadowSpot, canvasW: number, h0: number): Res
   };
 }
 
-function resolveFade(fade: GroundFade | GroundLineFade, canvasW: number, h0: number): GroundFade | ResolvedLineFade {
+function resolveFade(fade: GroundFade | GroundLineFade | GroundPathFade, canvasW: number, h0: number): GroundFade | ResolvedLineFade | ResolvedPathFade {
+  if ("path" in fade) {
+    return {
+      path: resolvePoints(fade.path, canvasW, h0),
+      toward: fade.toward,
+      blur: Math.max(0, fade.blur ?? 2) / 100,
+      strength: Math.max(0, Math.min(1, fade.strength ?? 1)),
+    };
+  }
   if (!("from" in fade)) return fade;
   return {
     ...fade,
@@ -154,7 +236,7 @@ function resolveBlowingSnow(snow: GroundBlowingSnowSpec, canvasW: number, h0: nu
 
 // Turns authored ground layers into field items whose sort tile is the ridge (highest) row.
 export function resolveGroundLayers(
-  layers: readonly GroundLayerSpec[] | undefined,
+  layers: readonly LayerSpec[] | undefined,
   metrics: GridMetrics | undefined,
   canvasW: number
 ): PlacedItem[] {
@@ -214,7 +296,35 @@ export function resolveGroundLayers(
       castShadow: layer.castShadow
         ? { ...layer.castShadow, untilRow: layer.castShadow.untilY !== undefined ? h0 + layer.castShadow.untilY : undefined }
         : undefined,
-      shadows: (layer.shadows ?? []).map((spot) => resolveShadow(spot, canvasW, h0)),
+      shadows: (layer.shadows ?? []).map((spot, i) => resolveShadow(spot, canvasW, h0, i)),
+      streaks: (layer.streaks ?? []).map((streak) => ({
+        path: streak.path ? resolvePoints(streak.path, canvasW, h0) : [],
+        follow: streak.follow
+          ? {
+              ...streak.follow,
+              edge: streak.follow.edge ?? "left",
+              offset: Array.isArray(streak.follow.offset)
+                ? [...streak.follow.offset].sort((a, b) => a.k - b.k)
+                : (streak.follow.offset as number | undefined) ?? 0,
+              shift: streak.follow.shift ?? 0,
+              shiftX: streak.follow.shiftX ?? 0,
+              shiftY: streak.follow.shiftY ?? 0,
+            }
+          : undefined,
+        outline: streak.outline ? resolveOutlineStreak(streak.outline, layer.path, canvasW, h0) : undefined,
+        width: Math.max(0, streak.width ?? 3),
+        overlap: Math.max(0, streak.overlap ?? 0.3),
+        blur: Math.max(0, streak.blur ?? 0.4),
+        falloff: Math.max(0, Math.min(1, streak.falloff ?? 0.8)),
+        lineFade: Math.max(0, Math.min(1 - Math.max(0, Math.min(1, streak.falloff ?? 0.8)), streak.lineFade ?? 0)),
+        strength: Math.max(0, Math.min(1, streak.strength ?? 0.25)),
+        opacity: streak.opacity?.length ? [...streak.opacity].sort((a, b) => a.k - b.k) : undefined,
+        cross: Math.max(0, Math.min(1, streak.cross ?? 0)),
+        crossWith: streak.crossWith,
+        crossDepth: Math.max(0, streak.crossDepth ?? 3),
+        color: streak.color,
+        darkColor: streak.darkColor,
+      })),
       drops: (layer.drops ?? []).map((drop) => ({
         path: resolvePoints(drop.path, canvasW, h0),
         reach: drop.reach ?? 0,
@@ -225,6 +335,8 @@ export function resolveGroundLayers(
           : undefined,
         strength: drop.strength ?? 0.5,
         blur: drop.blur ?? 0.004,
+        color: drop.color,
+        darkColor: drop.darkColor,
       })),
     };
 
@@ -242,7 +354,7 @@ export function resolveGroundLayers(
     const drops: GroundLayerPayload = {
       ...payload, id: `${payload.id}-drops`, dropOnly: true,
       forest: undefined, rippleZones: undefined, puffs: undefined, blowingSnow: undefined, haze: undefined,
-      shadows: [], occlusion: undefined, castShadow: undefined, shade: false, plump: 0,
+      shadows: [], streaks: [], occlusion: undefined, castShadow: undefined, shade: false, plump: 0,
     };
     payload.drops = [];
     return [{
