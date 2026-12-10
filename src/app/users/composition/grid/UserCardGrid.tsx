@@ -47,7 +47,7 @@ export default function UserCardGrid({ users, isAdmin = false, searchTerm }: Use
 		setVisibleCount(BATCH_SIZE);
 	}, [users]);
 
-	// Reveal the next batch once the sentinel gets within ~800px of the viewport.
+	// Observe the sentinel again if a refreshed list brings it back after an edit.
 	useEffect(() => {
 		const sentinel = sentinelRef.current;
 		if (!sentinel) return;
@@ -63,7 +63,7 @@ export default function UserCardGrid({ users, isAdmin = false, searchTerm }: Use
 
 		observer.observe(sentinel);
 		return () => observer.disconnect();
-	}, [users.length]);
+	}, [users.length, visibleCount]);
 
 	function openUserModal(userId: string, modalParam: UserModalParam) {
 		const params = new URLSearchParams(searchParams.toString());

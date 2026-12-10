@@ -1,6 +1,7 @@
 import { PrismaClient, Role } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import pg from "pg";
+import { generateThursdayDates } from "../src/constants/semester-calendar";
 
 const VIDEO_DATABASE_NAME = "sim_video";
 const USER_COUNT = 75;
@@ -153,16 +154,8 @@ function getMockUsers() {
   });
 }
 
-function generateThursdays(start: Date, end: Date) {
-  const dates: Date[] = [];
-  const current = new Date(start);
-
-  while (current <= end) {
-    if (current.getDay() === 4) dates.push(new Date(current));
-    current.setDate(current.getDate() + 1);
-  }
-
-  return dates.map((date, index) => ({
+function generateThursdays(start: string, end: string) {
+  return generateThursdayDates([start, end]).map((date, index) => ({
     date,
     name: index % 2 === 0 ? "Big Production" : "Small Production",
     ...(index % 2 === 0
@@ -175,82 +168,59 @@ function generateThursdays(start: Date, end: Date) {
   }));
 }
 
-async function clearVideoDatabase() {
-  await prisma.$transaction([
-    prisma.semesterGrade.deleteMany(),
-    prisma.account.deleteMany(),
-    prisma.session.deleteMany(),
-    prisma.presentation.deleteMany(),
-    prisma.production.deleteMany(),
-    prisma.thursday.deleteMany(),
-    prisma.semester.deleteMany(),
-    prisma.user.deleteMany(),
-  ]);
-}
-
 async function main() {
-  await clearVideoDatabase();
-
-  const semesters = [];
-  for (const definition of semesterDefinitions) {
-    semesters.push(
-      await prisma.semester.create({
-        data: {
-          name: definition.name,
-          thursdays: {
-            create: generateThursdays(
-              new Date(`${definition.start}T12:00:00Z`),
-              new Date(`${definition.end}T12:00:00Z`),
-            ),
-          },
-        },
-      }),
-    );
-  }
-
-  const semesterIds = new Map(
-    semesters.map((semester) => [semester.name, semester.id]),
-  );
-
   const users = getMockUsers();
-  for (const [index, user] of users.entries()) {
-    const connectedSemesters = getSemesterCodes(index).map((name) => {
-      const id = semesterIds.get(name);
-      if (!id) throw new Error(`Missing generated semester ${name}.`);
-      return { id };
-    });
+  const semesterNames = semesterDefinitions.map(({ name }) => name);
+  const { createdUsers, createdSemesters } = await prisma.$transaction(async (tx) => {
+    // Semester names are not unique in the schema. Serialize seed runs before matching by name.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('sim_video:seed'))`;
 
-    await prisma.user.create({
-      data: {
-        ...user,
-        semesters: {
-          connect: connectedSemesters,
+    const existingSemesters = await tx.semester.findMany({
+      where: { name: { in: semesterNames } },
+      select: { id: true, name: true },
+    });
+    const semesterIds = new Map(existingSemesters.map(({ name, id }) => [name, id]));
+    if (semesterIds.size !== existingSemesters.length) {
+      throw new Error("Video seed blocked: a demo semester name matches multiple records.");
+    }
+
+    for (const { name, start, end } of semesterDefinitions) {
+      if (semesterIds.has(name)) continue;
+      const semester = await tx.semester.create({
+        data: {
+          name,
+          thursdays: { create: generateThursdays(start, end) },
         },
-      },
+        select: { id: true },
+      });
+      semesterIds.set(name, semester.id);
+    }
+
+    const existingUsers = await tx.user.findMany({
+      where: { email: { in: users.map(({ email }) => email) } },
+      select: { email: true },
     });
-  }
+    const existingEmails = new Set(existingUsers.map(({ email }) => email));
+    const newUsers = users.flatMap((user, index) => {
+      if (existingEmails.has(user.email)) return [];
+      const connectedSemesters = getSemesterCodes(index).map((name) => {
+        const id = semesterIds.get(name);
+        if (!id) throw new Error(`Missing demo semester ${name}.`);
+        return { id };
+      });
+      return [{ ...user, semesters: { connect: connectedSemesters } }];
+    });
 
-  const counts = await prisma.user.groupBy({
-    by: ["role"],
-    _count: { _all: true },
-  });
-  const memberships = await prisma.user.findMany({
-    select: { semesters: { select: { id: true } } },
-  });
-  const membershipCounts = memberships.map(({ semesters }) => semesters.length);
-  const minimumMemberships = Math.min(...membershipCounts);
-  const maximumMemberships = Math.max(...membershipCounts);
+    for (const data of newUsers) await tx.user.create({ data });
 
-  if (minimumMemberships < 2 || maximumMemberships === minimumMemberships) {
-    throw new Error("Generated semester memberships are not sufficiently varied.");
-  }
+    return {
+      createdUsers: newUsers.length,
+      createdSemesters: semesterIds.size - existingSemesters.length,
+    };
+  }, { timeout: 15_000 });
 
-  console.log(`Video seed complete: ${users.length} people in ${VIDEO_DATABASE_NAME}.`);
-  for (const count of counts) {
-    console.log(`${count.role}: ${count._count._all}`);
-  }
   console.log(
-    `SEMESTERS: ${semesters.length} (${minimumMemberships}-${maximumMemberships} per person)`,
+    `Video seed complete in ${VIDEO_DATABASE_NAME}. Created ${createdUsers} people and ${createdSemesters} semesters. Preserved ${users.length - createdUsers} matching people and ${semesterNames.length - createdSemesters} matching semesters.`,
   );
 }
 

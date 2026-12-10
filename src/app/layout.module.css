@@ -64,6 +64,7 @@
 	grid-template-rows: minmax(0, 1fr);
 	min-width: 0;
 	min-height: 0;
+	margin-top: -8px;
 }
 
 .contentDivider > [data-page-content] > :not([data-action-mode-backdrop]),
