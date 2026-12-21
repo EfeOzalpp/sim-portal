@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import clsx from "clsx";
 import { usePathname } from "next/navigation";
 import type { Session } from "next-auth";
@@ -35,9 +35,12 @@ export default function MobileNavBar({ isAdmin, user }: MobileNavBarProps) {
 	const rowProgress = Math.min(1, collapseProgress / COLLAPSED_THRESHOLD);
 	const pageChromeStyle = { "--mobile-chrome-collapse": rowProgress } as CSSProperties;
 
-	useEffect(() => {
+	// Close on navigation. Adjusted while rendering, not in an effect.
+	const [openedAtPath, setOpenedAtPath] = useState(pathname);
+	if (openedAtPath !== pathname) {
+		setOpenedAtPath(pathname);
 		setIsOpen(false);
-	}, [pathname]);
+	}
 
 	return (
 		<>

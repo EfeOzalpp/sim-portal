@@ -131,18 +131,28 @@ export function getMidSemesterTimestamp(thursdays: Array<{ date: Date }>): numbe
 	return (startDate.getTime() + endDate.getTime()) / 2;
 }
 
-export type ActionResult<T> = 
+// Prisma's unique-constraint violation (e.g. a duplicate email or semester name).
+export function isUniqueConstraintError(error: unknown) {
+	return error instanceof Error && "code" in error && error.code === "P2002";
+}
+
+export type ActionResult<T> =
   | { success: true; data: T }
   | { success: false; error: string };
+
+// The data a successful call to an `action`-wrapped server function returns.
+export type ActionData<F extends (...args: never[]) => Promise<ActionResult<unknown>>> =
+	Extract<Awaited<ReturnType<F>>, { success: true }>["data"];
 
 // Standard wrapper for Server Actions to provide consistent error handling
 export async function action<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
 	try {
 		const data = await fn();
 		return { success: true, data };
-	} catch (error: any) {
+	} catch (error) {
 		// Forward framework-level redirects
-		if (error.message === "NEXT_REDIRECT" || (error.digest && typeof error.digest === "string" && error.digest.includes("NEXT_REDIRECT"))) {
+		const { message, digest } = (error ?? {}) as { message?: unknown; digest?: unknown };
+		if (message === "NEXT_REDIRECT" || (typeof digest === "string" && digest.includes("NEXT_REDIRECT"))) {
 			throw error;
 		}
 		console.error("Action Error:", error);

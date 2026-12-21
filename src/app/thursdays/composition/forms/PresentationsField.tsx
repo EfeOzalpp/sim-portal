@@ -1,7 +1,7 @@
 "use client";
 
 // React & Next.js
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 
 // Actions
 import { BasicUser } from "@/actions/schemas";
@@ -23,7 +23,8 @@ import {
 } from "@/app/thursdays/composition/forms/thursdayFormClasses";
 
 // Helpers
-import { Controller, useFieldArray, useFormState, useWatch } from "react-hook-form";
+import { type Control, Controller, useFieldArray, useFormState, useWatch } from "react-hook-form";
+import type { ThursdayFormValues } from "@/app/thursdays/composition/forms/thursday.transformers";
 import { isStudentRole } from "@/constants/roles";
 import { formatSemesterCode, getCurrentSemesterCode, normalizeSemesterCode } from "@/components/domain/filters/semester-filter";
 
@@ -34,7 +35,7 @@ const ALL_SEMESTERS_FILTER_VALUE = "all";
 
 interface PresentationsFieldProps {
   productionIndex: number;
-  control: any;
+  control: Control<ThursdayFormValues>;
   users: BasicUser[];
   semesters?: Array<{ id: string; name: string }>;
   suggestedTags?: string[];
@@ -61,25 +62,21 @@ export default function PresentationsField({
 
   const [pendingRemoveIndex, setPendingRemoveIndex] = useState<number | null>(null);
   const [openPresentationIds, setOpenPresentationIds] = useState<string[]>([]);
-  const previousFieldCount = useRef(fields.length);
-  const studentUsers = users.filter((u) => isStudentRole((u as any).role));
+  const [previousFieldCount, setPreviousFieldCount] = useState(fields.length);
+  const studentUsers = users.filter((u) => isStudentRole(u.role));
   const suggestedTagOptions = useMemo(
     () => suggestedTags.map((tag) => ({ value: tag, label: tag })),
     [suggestedTags],
   );
 
-  useEffect(() => {
-    if (fields.length > previousFieldCount.current) {
-      const addedField = fields[0];
-      if (addedField) {
-        setOpenPresentationIds((current) =>
-          current.includes(addedField.id) ? current : [...current, addedField.id],
-        );
-      }
+  // A newly added presentation (prepended, so first) opens on its own. Adjusted while rendering, not in an effect.
+  if (fields.length !== previousFieldCount) {
+    setPreviousFieldCount(fields.length);
+    const addedField = fields[0];
+    if (fields.length > previousFieldCount && addedField && !openPresentationIds.includes(addedField.id)) {
+      setOpenPresentationIds([...openPresentationIds, addedField.id]);
     }
-
-    previousFieldCount.current = fields.length;
-  }, [fields]);
+  }
 
   // Narrows which people show up as Presenters candidates to just this
   // semester's members - defaults to whichever semester matches today (same
@@ -129,7 +126,7 @@ export default function PresentationsField({
           depth={3}
           value={openPresentationIds}
           onValueChange={setOpenPresentationIds}
-          items={fields.map((field: any, pIndex) => {
+          items={fields.map((field, pIndex) => {
             const name = watchPresentations?.[pIndex]?.name?.trim();
             const trigger = (
               <span style={!name ? { color: "var(--content-muted)" } : undefined}>
@@ -230,7 +227,7 @@ export default function PresentationsField({
                             options={[
                               ...studentUsers,
                               ...users.filter(
-                                (u) => selectedIds.has(u.id) && !isStudentRole((u as any).role)
+                                (u) => selectedIds.has(u.id) && !isStudentRole(u.role)
                               ),
                             ]
                               .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""))

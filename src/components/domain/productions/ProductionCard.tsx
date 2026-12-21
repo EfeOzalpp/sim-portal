@@ -18,9 +18,26 @@ const sectionLabelClassName = "ui-label m-0 block";
 const inactiveSectionLabelClassName = "ui-label m-0 block text-[var(--content-muted)]";
 const metaIconClassName = "h-4 w-4 flex-none bg-[var(--app-text)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]";
 
+// Only what the card reads, so detail and list queries (and the empty placeholder) can all feed it.
+interface CardPerson {
+	id: string;
+	name: string;
+	role?: string | null;
+}
+
+export interface ProductionCardData {
+	id: string;
+	name: string;
+	location: string;
+	tags?: string[];
+	producers: CardPerson[];
+	presentations: { id: string; name: string; tags?: string[]; presenters?: CardPerson[] }[];
+	isPlaceholderDisplay?: boolean;
+}
+
 interface ProductionCardProps {
-	thursday: any;
-	production: any;
+	thursday: { id: string; date: Date | string };
+	production: ProductionCardData;
 	productionIndex?: number;
 	productionCount?: number;
 	isAdmin?: boolean;
@@ -37,8 +54,8 @@ export default async function ProductionCard({
 	showEditButton = true,
 	surface = "modal",
 }: ProductionCardProps) {
-	const producers = production.producers.filter((user: any) => !isAdminRole(user.role));
-	const faculty = production.producers.filter((user: any) => isAdminRole(user.role));
+	const producers = production.producers.filter((user) => !isAdminRole(user.role));
+	const faculty = production.producers.filter((user) => isAdminRole(user.role));
 	const formattedDate = formatShortMonthDayYear(thursday.date);
 	const isMultiple = productionCount > 1;
 	const isLastProduction = productionIndex >= productionCount - 1;
@@ -49,7 +66,7 @@ export default async function ProductionCard({
 			<div className="flex min-w-0 flex-col gap-1.5">
 				{(production.tags || []).length > 0 && (
 					<div className="flex flex-wrap items-center gap-1">
-						{production.tags.map((tag: string) => <span key={tag} className={tagClassName}>{tag}</span>)}
+						{(production.tags ?? []).map((tag) => <span key={tag} className={tagClassName}>{tag}</span>)}
 					</div>
 				)}
 				<h3 className="m-0 flex min-w-0 items-baseline gap-2">
@@ -85,7 +102,7 @@ export default async function ProductionCard({
 						<span className={producers.length > 0 ? sectionLabelClassName : inactiveSectionLabelClassName}>Producers</span>
 						{producers.length > 0 ? (
 							<div className={peopleListClassName}>
-								{producers.map((producer: any) => (
+								{producers.map((producer) => (
 									<PersonLink key={producer.id} userId={producer.id} className={personLinkClassName}>
 										{producer.name}
 									</PersonLink>
@@ -99,7 +116,7 @@ export default async function ProductionCard({
 						<span className={faculty.length > 0 ? sectionLabelClassName : inactiveSectionLabelClassName}>Faculty</span>
 						{faculty.length > 0 ? (
 							<div className={peopleListClassName}>
-								{faculty.map((facultyMember: any) => (
+								{faculty.map((facultyMember) => (
 									<PersonLink key={facultyMember.id} userId={facultyMember.id} className={personLinkClassName}>
 										{facultyMember.name}
 									</PersonLink>
@@ -114,14 +131,14 @@ export default async function ProductionCard({
 					<span className={production.presentations.length > 0 ? sectionLabelClassName : inactiveSectionLabelClassName}>Presentations</span>
 					<div className={styles.presentationList} data-surface={surface}>
 						{production.presentations.length > 0 ? (
-							production.presentations.map((presentation: any) => {
+							production.presentations.map((presentation) => {
 								const presenters = presentation.presenters || [];
 
 								return (
 									<div key={presentation.id} className="flex flex-col gap-1.5">
 										{(presentation.tags || []).length > 0 && (
 											<div className="flex flex-wrap items-center gap-1">
-												{presentation.tags.map((tag: string) => (
+												{(presentation.tags ?? []).map((tag) => (
 													<span key={tag} className={tagClassName}>
 														{tag}
 													</span>
@@ -131,7 +148,7 @@ export default async function ProductionCard({
 										<h6 className={clsx("m-0", surface === "modal" && "modal-presentation-title")}>{presentation.name}</h6>
 										{presenters.length > 0 ? (
 											<div className={peopleListClassName}>
-												{presenters.map((presenter: any) => (
+												{presenters.map((presenter) => (
 													<PersonLink key={presenter.id} userId={presenter.id} className={personLinkClassName}>
 														{presenter.name}
 													</PersonLink>

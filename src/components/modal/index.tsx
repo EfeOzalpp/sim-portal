@@ -4,6 +4,7 @@ import { ReactNode, createContext, useContext, useCallback, useEffect, useId, us
 import clsx from "clsx";
 import { Button } from "@/components/button";
 import { createPortal } from "react-dom";
+import { useIsClient } from "@/hooks/useIsClient";
 import closeIcon from "@/theme/assets/close/close.svg";
 import { ModalCloseGuardProvider, type ModalCloseGuardState } from "@/components/modal/CloseGuard";
 import {
@@ -47,7 +48,7 @@ export default function ModalPopup({
 }: ModalPopupProps) {
 	const isNested = useContext(ModalNestingContext);
 	const [internalOpen, setInternalOpen] = useState(defaultOpen);
-	const [isMounted, setIsMounted] = useState(false);
+	const isMounted = useIsClient();
 	const [guardState, setGuardState] = useState<ModalCloseGuardState | null>(null);
 	const [showCloseGuard, setShowCloseGuard] = useState(false);
 	const [hasScrolled, setHasScrolled] = useState(false);
@@ -77,16 +78,15 @@ export default function ModalPopup({
 		setIsOpen(false);
 	}
 
-	useEffect(() => {
-		setIsMounted(true);
-	}, []);
-
-	useEffect(() => {
+	// Closing clears the guard prompt and scroll state. Adjusted while rendering, not in an effect.
+	const [wasOpen, setWasOpen] = useState(isOpen);
+	if (wasOpen !== isOpen) {
+		setWasOpen(isOpen);
 		if (!isOpen) {
 			setShowCloseGuard(false);
 			setHasScrolled(false);
 		}
-	}, [isOpen]);
+	}
 
 	useEffect(() => {
 		if (!isOpen) {
@@ -101,7 +101,7 @@ export default function ModalPopup({
 
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [isOpen]);
+	}, [isOpen, setIsOpen]);
 
 	useEffect(() => {
 		if (!isOpen) {

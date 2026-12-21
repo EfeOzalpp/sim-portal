@@ -2,7 +2,7 @@ import PersonLink from "@/components/domain/profile/PersonLink";
 import { ROLES } from "@/constants/roles";
 
 interface SemesterEnrollmentModalContentProps {
-	semester: any;
+	semester: { users: { id: string; name: string; role: string }[] };
 }
 
 const roleGroups = [
@@ -15,7 +15,7 @@ const personLinkClassName =
 	"min-w-0 wrap-break-word text-inherit! no-underline underline-offset-[0.14em] hover:text-[var(--inline-link-hover)]! hover:underline";
 
 export default function SemesterEnrollmentModalContent({ semester }: SemesterEnrollmentModalContentProps) {
-	const users: any[] = [...(semester?.users || [])].sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+	const users = [...semester.users].sort((a, b) => (a.name || "").localeCompare(b.name || ""));
 
 	return (
 		<div className="@container flex flex-col gap-6 pt-4 pr-12">

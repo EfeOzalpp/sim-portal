@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 
 // Actions
-import { BasicUser, SemesterInput } from "@/actions/schemas";
+import { BasicUser } from "@/actions/schemas";
 import { ActionResult } from "@/actions/utilities";
 
 // Components
@@ -29,6 +29,9 @@ import { ROLES } from "@/constants/roles";
 import {
   transformSemesterFromAPI,
   transformSemesterPayload,
+  type SemesterFormSource,
+  type SemesterFormValues,
+  type SemesterPayload,
 } from "@/app/semester/composition/forms/semester.transformers";
 
 // Helpers
@@ -194,14 +197,9 @@ function getSelectableUsers(...userGroups: Array<BasicUser[] | undefined>) {
   );
 }
 
-interface SemesterFormValues extends Omit<SemesterInput, "dates" | "users"> {
-  dates: [any, any] | null;
-  users: string[];
-}
-
 interface SemesterFormProps {
-  onSubmit: (data: any) => Promise<ActionResult<any> | any>;
-  semester?: any;
+  onSubmit: (data: SemesterPayload) => Promise<ActionResult<unknown>>;
+  semester?: SemesterFormSource & { users: BasicUser[] };
   usersFromCurrentSemester?: BasicUser[];
   users: BasicUser[];
   semesters?: Array<{ id: string; name: string }>;
@@ -226,7 +224,7 @@ export default function SemesterForm({
     setValue,
     formState: { isSubmitting, isDirty, isValid, isSubmitted },
   } = useForm<SemesterFormValues>({
-    defaultValues: initialValues as any,
+    defaultValues: initialValues,
     mode: "onChange",
   });
 
@@ -268,7 +266,7 @@ export default function SemesterForm({
         currentRange[1] === lastAutoDates.current[1]);
     if (!stillOurs) return;
 
-    setValue("dates", [dayjs(defaultRange[0]), dayjs(defaultRange[1])] as any, {
+    setValue("dates", [dayjs(defaultRange[0]), dayjs(defaultRange[1])], {
       shouldDirty: true,
       shouldValidate: true,
     });

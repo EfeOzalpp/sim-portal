@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { useIsClient } from "@/hooks/useIsClient";
 import { EngineHost } from "@/scene-canvas/EngineHost";
 import { useDocumentDarkMode } from "@/scene-canvas/hooks/useDocumentDarkMode";
 
@@ -14,10 +14,9 @@ function toggleTheme(dark: boolean) {
 }
 
 export default function CanvasPreviewPage() {
-	const [mounted, setMounted] = useState(false);
+	const isClient = useIsClient();
 	const dark = useDocumentDarkMode();
-	useEffect(() => setMounted(true), []);
-	if (!mounted) return null;
+	if (!isClient) return null;
 
 	return createPortal(
 		<div className="fixed inset-0 z-[10000]">

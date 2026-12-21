@@ -16,7 +16,7 @@ interface ConfirmDeleteProps {
 	deferred?: boolean;
 	/** Shown as a danger-toned toast once the delete actually goes through. */
 	successMessage?: string;
-	onConfirm: () => Promise<any> | any;
+	onConfirm: () => unknown;
 	onConfirmed?: () => void;
 }
 

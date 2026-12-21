@@ -1,5 +1,5 @@
 // Components
-import ProductionCard from "@/components/domain/productions/ProductionCard";
+import ProductionCard, { type ProductionCardData } from "@/components/domain/productions/ProductionCard";
 
 // Composition
 import ProductionsCollapse from "@/app/thursdays/composition/list/ProductionsCollapse";
@@ -10,22 +10,10 @@ import { auth } from "@/authentication";
 import { normalizeThursdayName } from "@/helpers";
 import { isAdminRole } from "@/constants/roles";
 import { formatShortMonthDay } from "@/constants/date-format";
-import { Prisma } from "@prisma/client";
+import type { ActionData } from "@/actions/utilities";
+import type { getFilteredThursdays } from "@/actions/thursdays";
 
-type ThursdayWithProductions = Prisma.ThursdayGetPayload<{
-  include: {
-    productions: {
-      include: {
-        producers: { select: { id: true; name: true; image: true; role: true } };
-        presentations: {
-          include: {
-            presenters: { select: { id: true; name: true; image: true } };
-          };
-        };
-      };
-    };
-  };
-}>;
+export type ThursdayWithProductions = ActionData<typeof getFilteredThursdays>[number];
 
 interface ThursdayCardProps {
   thursday: ThursdayWithProductions;
@@ -61,13 +49,13 @@ export default async function ThursdayCard({
     thursday.productions.length === 1 && isPlaceholderProduction(thursday.productions[0]);
   const isEmpty = thursday.productions.length === 0 || hasOnlyPlaceholderProduction;
   const presentationCount = thursday.productions.reduce(
-    (total: number, production: any) => total + production.presentations.length,
+    (total, production) => total + production.presentations.length,
     0,
   );
   const producerIds = new Set<string>();
   const producerPreviews: ThursdayProducerPreview[] = [];
-  thursday.productions.forEach((production: any) => {
-    production.producers.forEach((producer: any) => {
+  thursday.productions.forEach((production) => {
+    production.producers.forEach((producer) => {
       if (producerIds.has(producer.id)) return;
 
       producerIds.add(producer.id);
@@ -80,8 +68,8 @@ export default async function ThursdayCard({
       }
     });
   });
-  const displayProductions = thursday.productions.length > 0
-    ? thursday.productions.map((production: any) => (
+  const displayProductions: ProductionCardData[] = thursday.productions.length > 0
+    ? thursday.productions.map((production) => (
         isPlaceholderProduction(production)
           ? { ...production, isPlaceholderDisplay: true }
           : production
@@ -113,10 +101,10 @@ export default async function ThursdayCard({
         canEdit: isAdmin,
         content: (
           <>
-            {displayProductions.map((production: any, index: number) => (
+            {displayProductions.map((production, index) => (
                 <ProductionCard
                   key={production.id}
-                  thursday={thursday as any}
+                  thursday={thursday}
                   production={production}
                   productionIndex={index}
                   productionCount={displayProductions.length}

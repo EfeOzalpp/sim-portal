@@ -25,11 +25,11 @@ export default function ProgressSelectionTools({ users }: { users: ProgressSelec
 	const names = selectedUsers.map((user) => user.name?.trim()).filter((name): name is string => Boolean(name));
 	const emails = selectedUsers.map((user) => user.email?.trim()).filter((email): email is string => Boolean(email));
 
-	useEffect(() => {
-		if (filters.length > 0 && (matchingIds.size !== selectedUserIds.size || [...matchingIds].some((id) => !selectedUserIds.has(id)))) {
-			setFilters([]);
-		}
-	}, [filters, matchingIds, selectedUserIds]);
+	// Selecting by hand drops the filters once the selection no longer matches them. Adjusted while
+	// rendering, not in an effect.
+	if (filters.length > 0 && (matchingIds.size !== selectedUserIds.size || [...matchingIds].some((id) => !selectedUserIds.has(id)))) {
+		setFilters([]);
+	}
 
 	useEffect(() => () => {
 		if (resetTimer.current !== null) clearTimeout(resetTimer.current);

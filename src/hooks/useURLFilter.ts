@@ -2,7 +2,7 @@
 
 import { useSearchParams, usePathname, useRouter } from "next/navigation";
 import { useDebouncedCallback } from "use-debounce";
-import { useState, useEffect, useTransition } from "react";
+import { useState, useTransition } from "react";
 
 export function useURLFilter(queryKey: string, debounceMs = 500) {
 	const searchParams = useSearchParams();
@@ -14,10 +14,12 @@ export function useURLFilter(queryKey: string, debounceMs = 500) {
 	const paramValue = searchParams?.get(queryKey);
 	const [value, setValue] = useState<string | null>(paramValue);
 
-	// Update local state when URL changes externally (e.g. back button)
-	useEffect(() => {
+	// Update local state when URL changes externally (e.g. back button). Adjusted while rendering, not in an effect.
+	const [syncedParamValue, setSyncedParamValue] = useState(paramValue);
+	if (syncedParamValue !== paramValue) {
+		setSyncedParamValue(paramValue);
 		setValue(paramValue);
-	}, [paramValue]);
+	}
 
 	const debouncedReplace = useDebouncedCallback((newValue: string | null) => {
 		const params = new URLSearchParams(searchParams?.toString());

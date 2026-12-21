@@ -1,10 +1,31 @@
 import dayjs, { Dayjs } from "dayjs";
-import { SemesterInput } from "@/actions/schemas";
-import { Prisma } from "@prisma/client";
 
-type SemesterWithThursdays = Prisma.SemesterGetPayload<{ include: { thursdays: true, users: true } }>;
+// What the form reads from an existing semester.
+export interface SemesterFormSource {
+  id: string;
+  name: string;
+  thursdays: { date: Date | string }[];
+  users: { id: string }[];
+}
 
-export function getSemesterDateRange(semester: SemesterWithThursdays): [Dayjs | null, Dayjs | null] {
+export type SemesterDateRange = [Dayjs | null, Dayjs | null];
+
+export interface SemesterFormValues {
+  id?: string;
+  name: string;
+  dates: SemesterDateRange | null;
+  users: string[];
+}
+
+// Sent to addSemester/editSemester. dates is [start, end], or empty when the range isn't complete.
+export interface SemesterPayload {
+  id?: string;
+  name: string;
+  dates: string[];
+  users: string[];
+}
+
+export function getSemesterDateRange(semester: SemesterFormSource): SemesterDateRange {
   if (!semester?.thursdays?.length) return [null, null];
 
   const sortedDates = semester.thursdays
@@ -14,12 +35,15 @@ export function getSemesterDateRange(semester: SemesterWithThursdays): [Dayjs | 
   return [dayjs(sortedDates[0].toISOString().slice(0, 10)), dayjs(sortedDates[sortedDates.length - 1].toISOString().slice(0, 10))];
 }
 
-export const transformSemesterFromAPI = (semester: SemesterWithThursdays | null, usersFromCurrentSemester: any[] = []) => {
+export const transformSemesterFromAPI = (
+  semester: SemesterFormSource | null | undefined,
+  usersFromCurrentSemester: { id: string }[] = [],
+): SemesterFormValues => {
   if (!semester) {
     return {
       name: "",
-      dates: [null, null] as [Dayjs | null, Dayjs | null],
-      users: (usersFromCurrentSemester || []).map(({ id }) => id) as string[],
+      dates: [null, null],
+      users: (usersFromCurrentSemester || []).map(({ id }) => id),
     };
   }
 
@@ -27,16 +51,14 @@ export const transformSemesterFromAPI = (semester: SemesterWithThursdays | null,
     id: semester.id,
     name: semester.name,
     dates: getSemesterDateRange(semester),
-    users: (semester.users || []).map(({ id }) => id) as string[],
+    users: (semester.users || []).map(({ id }) => id),
   };
 };
 
-export const transformSemesterPayload = (formData: any): SemesterInput & { dates: string[], users: string[] } => {
+export const transformSemesterPayload = (formData: SemesterFormValues): SemesterPayload => {
+  const [start, end] = formData.dates ?? [null, null];
   return {
     ...formData,
-    dates: [
-      dayjs.isDayjs(formData.dates?.[0]) ? formData.dates[0].format("YYYY-MM-DD") : formData.dates?.[0],
-      dayjs.isDayjs(formData.dates?.[1]) ? formData.dates[1].format("YYYY-MM-DD") : formData.dates?.[1],
-    ],
+    dates: start && end ? [start.format("YYYY-MM-DD"), end.format("YYYY-MM-DD")] : [],
   };
 };

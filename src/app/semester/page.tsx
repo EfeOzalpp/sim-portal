@@ -14,7 +14,7 @@ import RouteModalPopup from "@/components/modal/RouteModalPopup";
 import AddSemesterFormContent from "@/app/semester/add/AddSemesterFormContent";
 import EditSemesterFormContent from "@/app/semester/[id]/edit/EditSemesterFormContent";
 import SemesterDeleteConfirmContent from "@/app/semester/composition/forms/SemesterDeleteConfirmContent";
-import SemesterCardGrid from "@/app/semester/composition/grid";
+import SemesterCardGrid, { type SemesterListItem } from "@/app/semester/composition/grid";
 import SemesterEnrollmentModalContent from "@/app/semester/composition/SemesterEnrollmentModalContent";
 import SemesterSortPopover from "@/app/semester/composition/SemesterSortPopover";
 
@@ -31,16 +31,16 @@ import { confirmDeleteDialogClassName } from "@/components/confirm-delete/styles
 // ThursdayDetailContent's read-only layout uses.
 const semesterFormDialogClassName = "w-[min(44rem,100%)] max-[768px]:h-dvh";
 
-function getSortableOrdinal(semester: any) {
+function getSortableOrdinal(semester: SemesterListItem) {
   const code = normalizeSemesterCode(semester.name);
   return code ? semesterOrdinal(code) : -Infinity;
 }
 
-function getEnrollmentCount(semester: any) {
+function getEnrollmentCount(semester: SemesterListItem) {
   return semester.users?.length ?? 0;
 }
 
-function sortSemesters(semesters: any[], sortValue: SemesterSortValue) {
+function sortSemesters(semesters: SemesterListItem[], sortValue: SemesterSortValue) {
   const sorted = [...semesters];
 
   switch (sortValue) {
@@ -125,7 +125,7 @@ export default async function SemesterPage({ searchParams }: SemesterPageProps) 
   const semesterSearch = getSearchParamValue(filters.semesterSearch)?.toLowerCase() || "";
   const semesterSort = (getSearchParamValue(filters[SEMESTER_SORT_KEY]) as SemesterSortValue) || DEFAULT_SEMESTER_SORT;
   const filteredSemesters = semesterSearch
-    ? semesters.filter((semester: any) =>
+    ? semesters.filter((semester) =>
         semester.name?.toLowerCase().includes(semesterSearch) ||
         formatSemesterCode(semester.name).toLowerCase().includes(semesterSearch)
       )
@@ -135,7 +135,7 @@ export default async function SemesterPage({ searchParams }: SemesterPageProps) 
   const viewSemesterId = getSingleParam(filters[SEMESTER_MODAL_PARAMS.view]);
   const editSemesterId = getSingleParam(filters[SEMESTER_MODAL_PARAMS.edit]);
   const deleteSemesterId = getSingleParam(filters[SEMESTER_MODAL_PARAMS.delete]);
-  const viewSemester = viewSemesterId ? semesters.find((semester: any) => semester.id === viewSemesterId) : null;
+  const viewSemester = viewSemesterId ? semesters.find((semester) => semester.id === viewSemesterId) : null;
   const semesterReturnHref = getSemesterReturnHref(filters);
   const addHref = getSemesterModalHref(filters, SEMESTER_MODAL_PARAMS.add, "1");
   const getViewHref = (semesterId: string) => getSemesterModalHref(filters, SEMESTER_MODAL_PARAMS.view, semesterId);

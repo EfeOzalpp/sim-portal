@@ -4,11 +4,7 @@
 import { useEffect, useState } from "react";
 
 // Actions
-import {
-  BasicUser,
-  ProductionInput,
-  ThursdayInput,
-} from "@/actions/schemas";
+import { BasicUser, ThursdayWithProductionsInput } from "@/actions/schemas";
 import { ActionResult } from "@/actions/utilities";
 import { hideTagSuggestion } from "@/actions/thursdays";
 
@@ -23,6 +19,8 @@ import { useToast } from "@/components/toast";
 import {
   transformThursdayFromAPI,
   transformThursdayPayload,
+  type ThursdayDetail,
+  type ThursdayFormValues,
 } from "@/app/thursdays/composition/forms/thursday.transformers";
 import ThursdaySection from "@/app/thursdays/composition/forms/ThursdaySection";
 import ProductionsSection from "@/app/thursdays/composition/forms/ProductionsSection";
@@ -38,20 +36,14 @@ import { handleFormAction } from "@/helpers";
 export const thursdayFormDialogClassName = "w-[min(44rem,100%)] h-dvh min-[769px]:h-auto";
 import { getCurrentSemesterCode, normalizeSemesterCode } from "@/components/domain/filters/semester-filter";
 
-interface ThursdayFormValues extends Omit<ThursdayInput, "date"> {
-  productions: ProductionInput[];
-  semesterId: string | null;
-  date: any;
-}
-
 interface ThursdayFormProps {
-  defaultValues?: any;
+  defaultValues?: ThursdayDetail;
   users: BasicUser[];
   semesters: Array<{ id: string; name: string }>;
   suggestedTags?: string[];
   suggestedProductionTags?: string[];
   thursdayId?: string;
-  onSubmit: (data: any) => Promise<ActionResult<any> | any>;
+  onSubmit: (data: ThursdayWithProductionsInput) => Promise<ActionResult<unknown>>;
 }
 
 export default function ThursdayForm({
@@ -86,7 +78,7 @@ export default function ThursdayForm({
     trigger,
     formState: { isSubmitting, isDirty, isValid },
   } = useForm<ThursdayFormValues>({
-    defaultValues: initialValues as any,
+    defaultValues: initialValues,
     mode: "onChange",
   });
 

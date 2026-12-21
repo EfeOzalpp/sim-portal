@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { addSemester, getAllSemesters } from "@/actions/semesters";
 import { getAllUsers } from "@/actions/users";
 import SemesterForm from "@/app/semester/composition/forms";
+import type { SemesterPayload } from "@/app/semester/composition/forms/semester.transformers";
 import { getCurrentSemesterCode, normalizeSemesterCode } from "@/components/domain/filters/semester-filter";
 
 export default async function AddSemesterFormContent() {
@@ -16,12 +17,12 @@ export default async function AddSemesterFormContent() {
 	const currentSemester = semesters.find(
 		(semester) => normalizeSemesterCode(semester.name) === currentSemesterCode,
 	) ?? semesters[0];
-	const usersFromCurrentSemester = (currentSemester?.users || []).map((u: any) => ({ ...u, name: u.name }));
+	const usersFromCurrentSemester = currentSemester?.users ?? [];
 
 	const usersResult = await getAllUsers();
-	const users = usersResult.success ? usersResult.data.map((u: any) => ({ ...u, name: u.name })) : [];
+	const users = usersResult.success ? usersResult.data : [];
 
-	async function onSubmitAddSemester(data: any) {
+	async function onSubmitAddSemester(data: SemesterPayload) {
 		"use server";
 
 		const result = await addSemester(data);

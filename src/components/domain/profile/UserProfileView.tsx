@@ -13,6 +13,8 @@ import { Button } from "@/components/button";
 import { getStringColors } from "@/constants/stringColors";
 import StringLabel from "@/components/primitives/StringLabel";
 import styles from "@/components/domain/profile/UserProfileView.module.css";
+import type { ActionData } from "@/actions/utilities";
+import type { getUser } from "@/actions/users";
 
 function getEmailLabel(email: string) {
 	const domain = email.split("@")[1]?.toLowerCase() ?? "";
@@ -24,7 +26,7 @@ function getEmailLabel(email: string) {
 }
 
 interface UserProfileViewProps {
-	user: any;
+	user: ActionData<typeof getUser>;
 	isCurrentUser?: boolean;
 	/** Admins can edit anyone's profile, not just their own - see the footer row below. */
 	isAdmin?: boolean;
@@ -39,7 +41,7 @@ export default function UserProfileView({
 }: UserProfileViewProps) {
 	const roleLabel = user.role.charAt(0) + user.role.slice(1).toLowerCase();
 	const nameColors = getStringColors(`person:${user.id}`);
-	const semesterRanges = groupSemesterRanges((user.semesters || []).map((semester: any) => semester.name));
+	const semesterRanges = groupSemesterRanges((user.semesters || []).map((semester) => semester.name));
 	const links = getDisplayUserLinks(user.link);
 	const pronouns = user.pronouns?.trim();
 	const about = user.about?.trim();
@@ -123,7 +125,7 @@ export default function UserProfileView({
 						<span className={clsx("ui-label block", !hasProductions && "text-[var(--content-muted)]")}>Productions</span>
 						<div className="flex flex-col gap-2 [&>*]:m-0">
 							{hasProductions ? (
-								user.productions?.map((production: any) => (
+								user.productions?.map((production) => (
 									<ProductionSummaryCard
 										key={production.id}
 										production={production}
@@ -142,7 +144,7 @@ export default function UserProfileView({
 						<span className={clsx("ui-label block", !hasPresentations && "text-[var(--content-muted)]")}>Presentations</span>
 						<div className="flex flex-col gap-2 [&>*]:m-0">
 							{hasPresentations ? (
-								user.presentations?.map((presentation: any) => (
+								user.presentations?.map((presentation) => (
 									<PresentationCard
 										key={presentation.id}
 										presentation={presentation}

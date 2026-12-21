@@ -1,9 +1,10 @@
 import ThursdayGridCard from "@/app/thursdays/composition/grid/ThursdayGridCard";
 import { formatShortMonthDay } from "@/constants/date-format";
 import { normalizeThursdayName } from "@/helpers";
+import type { ThursdayWithProductions } from "@/app/thursdays/composition/list/ThursdayCard";
 
 interface ThursdaysGridViewProps {
-  thursdays: any[];
+  thursdays: ThursdayWithProductions[];
   isAdmin: boolean;
   getViewHref: (thursdayId: string) => string;
 }
@@ -11,7 +12,7 @@ interface ThursdaysGridViewProps {
 export default function ThursdaysGridView({ thursdays, isAdmin, getViewHref }: ThursdaysGridViewProps) {
   return (
     <div className="grid grid-cols-2 gap-x-3 gap-y-6 pb-6 min-[769px]:pt-4 min-[769px]:grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))]">
-      {thursdays.map((thursday: any) => {
+      {thursdays.map((thursday) => {
         const hasOnlyPlaceholderProduction =
           thursday.productions.length === 1 &&
           thursday.productions[0].name === "Big Production" &&
@@ -20,11 +21,11 @@ export default function ThursdaysGridView({ thursdays, isAdmin, getViewHref }: T
           thursday.productions[0].presentations.length === 0 &&
           thursday.productions[0].producers.length === 0;
         const isEmpty = thursday.productions.length === 0 || hasOnlyPlaceholderProduction;
-        const presentationCount = thursday.productions.reduce((total: number, production: any) => total + production.presentations.length, 0);
+        const presentationCount = thursday.productions.reduce((total, production) => total + production.presentations.length, 0);
         const producerIds = new Set<string>();
         const producerPreviews: { id: string; name: string | null; image?: string | null }[] = [];
-        thursday.productions.forEach((production: any) => {
-          production.producers.forEach((producer: any) => {
+        thursday.productions.forEach((production) => {
+          production.producers.forEach((producer) => {
             if (producerIds.has(producer.id)) return;
 
             producerIds.add(producer.id);

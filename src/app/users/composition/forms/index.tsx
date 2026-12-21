@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 
 // Actions
-import { UserInput } from "@/actions/schemas";
+import type { ActionResult } from "@/actions/utilities";
 
 // Components
 import { Input, TextArea } from "@/components/input";
@@ -20,7 +20,7 @@ import { useToast } from "@/components/toast";
 import { InfoPopover } from "@/components/popover/InfoPopover";
 
 // Composition
-import { transformUserFromAPI } from "@/app/users/composition/forms/user.transformers";
+import { transformUserFromAPI, type UserDetail, type UserFormData } from "@/app/users/composition/forms/user.transformers";
 import ImageUpload from "@/app/users/composition/forms/ImageUpload";
 import RepeatableInput from "@/app/users/composition/forms/RepeatableInput";
 
@@ -51,7 +51,7 @@ function getSemesterNameOptions(currentValues: string[] = []) {
 // (newest by code) - production keeps future semesters pre-created for
 // planning ahead, and those would otherwise always outrank the real
 // current one as "newest".
-function getDefaultSemester(semesters: any[]) {
+function getDefaultSemester(semesters: { id: string; name: string }[]) {
   const currentCode = getCurrentSemesterCode();
   const currentSemester = semesters.find(
     (semester) => normalizeSemesterCode(semester.name) === currentCode,
@@ -63,11 +63,11 @@ function getDefaultSemester(semesters: any[]) {
 }
 
 interface UserFormProps {
-  onSubmit: (data: UserInput) => Promise<any>;
-  onRemove?: (user: any) => void;
-  user?: any;
+  onSubmit: (data: UserFormData) => Promise<ActionResult<unknown>>;
+  onRemove?: (user: { id: string }) => void;
+  user?: UserDetail;
   isCurrentUserAdmin?: boolean;
-  allSemesters?: any[];
+  allSemesters?: { id: string; name: string }[];
 }
 
 export default function UserForm({
@@ -96,8 +96,8 @@ export default function UserForm({
     handleSubmit,
     trigger,
     formState: { isSubmitting, isDirty, isValid, isSubmitted },
-  } = useForm<UserInput>({
-    defaultValues: initialValues as any,
+  } = useForm<UserFormData>({
+    defaultValues: initialValues,
     mode: "onChange",
   });
 
@@ -107,9 +107,6 @@ export default function UserForm({
 
   // A File instance means a new photo was picked this session (not yet
   // uploaded); a string means it's still whatever path the user already had.
-  // The form's own type says "image" is always a string - it isn't, once
-  // ImageUpload's onChange has fired - so this checks the runtime shape
-  // instead of relying on that type holding up.
   const imageValue = useWatch({ control, name: "image" });
   const hasNewImage = typeof imageValue !== "string" && imageValue != null;
 
@@ -118,7 +115,7 @@ export default function UserForm({
   const semesterOptions = getSemesterNameOptions(initialValues.semesterCodes);
   const toast = useToast();
 
-  const handleFormSubmit = async (data: UserInput) => {
+  const handleFormSubmit = async (data: UserFormData) => {
     await handleFormAction(
       () => onSubmit(data),
       setError,
@@ -266,7 +263,7 @@ export default function UserForm({
                     {...field}
                     id="user-email"
                     placeholder="name@massart.edu"
-                    disabled={!isCurrentUserAdmin && user}
+                    disabled={!isCurrentUserAdmin && Boolean(user)}
                     status={showError ? (fieldState.error!.type === "pattern" ? "warning" : "error") : ""}
                   />
                   {!isCurrentUserAdmin && user && (

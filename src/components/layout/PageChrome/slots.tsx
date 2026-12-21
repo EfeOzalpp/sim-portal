@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
 
 export const pageChromeSlotIds = {
 	desktopTitle: "page-chrome-title-slot",
@@ -60,12 +60,11 @@ export function PageChromeSlotsProvider({ children }: { children: ReactNode }) {
 }
 
 export function PageChromeSlot({ id, ...props }: Omit<ComponentPropsWithoutRef<"div">, "id" | "children"> & { id: PageChromeSlotId }) {
+	// register is stable (useCallback with no deps), so the ref callback only changes with id.
 	const { register } = useSlotRegistry();
-	const registerRef = useRef(register);
-	registerRef.current = register;
 	const ref = useCallback((node: HTMLDivElement | null) => {
-		if (node) return registerRef.current(id, node);
-	}, [id]);
+		if (node) return register(id, node);
+	}, [id, register]);
 	return <div {...props} id={id} ref={ref} />;
 }
 

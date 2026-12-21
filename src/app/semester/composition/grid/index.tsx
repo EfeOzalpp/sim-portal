@@ -7,6 +7,10 @@ import { MaskIcon } from "@/theme/MaskIcon";
 // Helpers
 import { formatSemesterCode, getCurrentSemesterCode, normalizeSemesterCode } from "@/components/domain/filters/semester-filter";
 import { ROLES } from "@/constants/roles";
+import type { ActionData } from "@/actions/utilities";
+import type { getAllSemesters } from "@/actions/semesters";
+
+export type SemesterListItem = ActionData<typeof getAllSemesters>[number];
 
 const enrollmentRoles = [
 	{ role: ROLES.student, label: "Students" },
@@ -15,7 +19,7 @@ const enrollmentRoles = [
 ];
 
 interface SemesterCardProps {
-	semester: any;
+	semester: SemesterListItem;
 	viewHref: string;
 	editHref: string;
 	deleteHref: string;
@@ -25,7 +29,7 @@ function SemesterCard({ semester, viewHref, editHref, deleteHref }: SemesterCard
 	const semesterCode = formatSemesterCode(semester.name);
 	const isCurrent = normalizeSemesterCode(semester.name) === getCurrentSemesterCode();
 	const showSemesterName = semester.name && semester.name !== semesterCode;
-	const users: (PersonPreview & { role: string })[] = semester.users || [];
+	const users: (PersonPreview & { role: string })[] = semester.users;
 
 	return (
 		<article className="group relative mx-auto box-border min-h-36 w-[90%] max-[768px]:w-full overflow-hidden rounded-none bg-transparent transition-colors duration-150 after:absolute after:right-0 after:bottom-0 after:left-0 after:h-px after:bg-[var(--card-border)] after:transition-colors hover:bg-[var(--page-card-hover)] hover:after:bg-[var(--card-border-hover)]">
@@ -77,7 +81,7 @@ function AddSemesterCard({ href }: { href: string }) {
 }
 
 interface SemesterCardGridProps {
-	semesters: any[];
+	semesters: SemesterListItem[];
 	addHref: string;
 	getViewHref: (semesterId: string) => string;
 	getEditHref: (semesterId: string) => string;
@@ -88,7 +92,7 @@ export default function SemesterCardGrid({ semesters, addHref, getViewHref, getE
 	return (
 		<div className="grid grid-cols-2 items-stretch gap-x-3 gap-y-6 min-[769px]:grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))]">
 			<AddSemesterCard href={addHref} />
-			{semesters.map((semester: any) => (
+			{semesters.map((semester) => (
 				<SemesterCard
 					key={semester.id}
 					semester={semester}

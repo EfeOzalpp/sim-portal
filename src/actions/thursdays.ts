@@ -6,7 +6,7 @@ import { revalidatePath, unstable_noStore as noStore } from "next/cache";
 // Actions
 import { ensureAdmin } from "@/actions/auth";
 import { getAllSemesters as getAllSemestersUtil, action } from "@/actions/utilities";
-import { ThursdaySchema, ThursdayInput, ProductionSchema, ProductionInput, PresentationInput, FilterSchema } from "@/actions/schemas";
+import { ThursdaySchema, ThursdayInput, ThursdayWithProductionsInput, ProductionSchema, ProductionInput, PresentationInput, FilterSchema } from "@/actions/schemas";
 
 // Helpers
 import { prisma } from "@/database";
@@ -258,7 +258,7 @@ export async function editThursday(data: ThursdayInput & { productions?: string[
 	});
 }
 
-export async function updateThursdayWithProductions(data: ThursdayInput & { semesterId?: string, productions: ProductionInput[] }) {
+export async function updateThursdayWithProductions(data: ThursdayWithProductionsInput) {
 	return await action(async () => {
 		await ensureAdmin();
 
@@ -389,7 +389,7 @@ export async function updateThursdayWithProductions(data: ThursdayInput & { seme
 	});
 }
 
-export async function createThursdayWithProductions(data: ThursdayInput & { semesterId?: string, productions: ProductionInput[] }) {
+export async function createThursdayWithProductions(data: ThursdayWithProductionsInput) {
 	return await action(async () => {
 		await ensureAdmin();
 

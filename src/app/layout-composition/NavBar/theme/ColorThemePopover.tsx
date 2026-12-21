@@ -1,16 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import clsx from "clsx";
 import Popover from "@/components/popover";
 import Button from "@/components/button";
 import { selectItemVariants } from "@/components/select/styles";
 import { COLOR_THEMES, isColorTheme, type ColorTheme } from "@/constants/color-themes";
-
-function readColorTheme(): ColorTheme {
-	const value = document.documentElement.dataset.colorTheme;
-	return isColorTheme(value) ? value : "default";
-}
+import { setHtmlAttributeInstantly, useHtmlAttribute } from "@/hooks/useHtmlAttribute";
 
 const optionButtonClassName = "w-full border-0 bg-transparent text-left hover:bg-[var(--contrast-surface-hovered-item-bg)]!";
 
@@ -21,35 +17,14 @@ interface ColorThemePopoverProps {
 
 export default function ColorThemePopover({ side = "top", align = "start" }: ColorThemePopoverProps) {
 	const [open, setOpen] = useState(false);
-	const [colorTheme, setColorTheme] = useState<ColorTheme>("default");
-
-	// Mirrors ThemeSwitch's own mount-time read + MutationObserver - keeps this
-	// in sync with data-color-theme regardless of what changed it (this popover,
+	// Same source as ThemeSwitch: follows data-color-theme regardless of what changed it (this popover,
 	// ThemeStorageSync's init read, or anything else).
-	useEffect(() => {
-		const root = document.documentElement;
-		setColorTheme(readColorTheme());
-
-		const observer = new MutationObserver(() => setColorTheme(readColorTheme()));
-		observer.observe(root, { attributes: true, attributeFilter: ["data-color-theme"] });
-		return () => observer.disconnect();
-	}, []);
+	const attribute = useHtmlAttribute("data-color-theme");
+	const colorTheme: ColorTheme = isColorTheme(attribute) ? attribute : "default";
 
 	function handleSelect(id: ColorTheme) {
 		if (id === colorTheme) return;
-
-		const root = document.documentElement;
-
-		// Suppress transitions for one frame so colors snap instantly (see styling-theme.css).
-		root.classList.add("theme-toggle-in-progress");
-		root.dataset.colorTheme = id;
-		setColorTheme(id);
-
-		requestAnimationFrame(() => {
-			requestAnimationFrame(() => {
-				root.classList.remove("theme-toggle-in-progress");
-			});
-		});
+		setHtmlAttributeInstantly("data-color-theme", id);
 	}
 
 	return (

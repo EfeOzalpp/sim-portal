@@ -1,7 +1,7 @@
 "use client";
 
 // React & Next.js
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 // Components
 import ModalPopup from "@/components/modal";
@@ -75,11 +75,15 @@ function GradeEditorForm({ user, value, onChange, onClose }: GradeEditorFormProp
 	const semesters = user.semesters || [];
 	const toast = useToast();
 
-	useEffect(() => {
+	// A new value from the table restarts the draft (a different user remounts via key). Adjusted while
+	// rendering, not in an effect.
+	const [draftSource, setDraftSource] = useState(value);
+	if (draftSource !== value) {
+		setDraftSource(value);
 		setDraft(value);
 		setError(null);
 		setIsSaving(false);
-	}, [value, user.id]);
+	}
 
 	function setSemesterGrade(semesterId: string, grade: GradeValue | undefined) {
 		setDraft((current) => ({

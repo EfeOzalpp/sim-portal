@@ -24,6 +24,7 @@ import { MaskIcon } from "@/theme/MaskIcon";
 
 // Composition
 import ThursdaysListView from "@/app/thursdays/composition/list";
+import type { ThursdayWithProductions } from "@/app/thursdays/composition/list/ThursdayCard";
 import ThursdaysGridView from "@/app/thursdays/composition/grid";
 import { ThursdayDateProvider } from "@/app/thursdays/composition/ThursdayDateIndicator";
 import AddThursdayFormContent from "@/app/thursdays/add/AddThursdayFormContent";
@@ -43,8 +44,11 @@ import { THURSDAY_MODAL_PARAMS, USER_MODAL_PARAMS, type ThursdayModalParam } fro
 import { isAdminRole } from "@/constants/roles";
 import { auth } from "@/authentication";
 
+type SearchParams = { [key: string]: string | string[] | undefined };
+type SemesterOption = { id: string; name: string };
+
 interface ThursdaysProps {
-	searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+	searchParams: Promise<SearchParams>;
 }
 
 type ThursdayView = "grid" | "list";
@@ -117,10 +121,10 @@ async function ThursdaysView({
   semesters,
   view,
 }: {
-  thursdays: any[];
-  filters: any;
+  thursdays: ThursdayWithProductions[];
+  filters: SearchParams;
   isAdmin: boolean;
-  semesters: any[];
+  semesters: SemesterOption[];
   view: ThursdayView;
 }) {
   if (thursdays.length < 1) {
@@ -147,14 +151,14 @@ async function ThursdaysPageContent({
   semesters,
   view,
 }: {
-  filters: any;
+  filters: SearchParams;
   isAdmin: boolean;
-  semesters: any[];
+  semesters: SemesterOption[];
   view: ThursdayView;
 }) {
   const thursdaysResult = await getFilteredThursdays(filters);
   const thursdays = thursdaysResult.success ? thursdaysResult.data : [];
-  const thursdayIds = thursdays.map((thursday: any) => thursday.id);
+  const thursdayIds = thursdays.map((thursday) => thursday.id);
 
   return (
     <>

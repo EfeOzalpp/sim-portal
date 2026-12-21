@@ -6,7 +6,8 @@ import { MaskIcon } from "@/theme/MaskIcon";
 
 interface ImageUploadProps {
 	onChange: (file: File) => void;
-	currentImagePath?: string;
+	// The form field's value: the stored path, or the File picked here.
+	currentImagePath?: string | File;
 	// The form's own submitting state - a spinner only makes sense to show
 	// once there's actually a new file picked (objectUrl below) and the form
 	// is mid-submit, since that's the only window an upload is really happening.
@@ -17,15 +18,10 @@ const MAX_SIZE_MB = 8;
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export default function ImageUpload({ onChange, currentImagePath = "/face.jpg", isSubmitting = false }: ImageUploadProps) {
-	const [preview, setPreview] = useState<string | null>(null);
 	const [objectUrl, setObjectUrl] = useState<string | null>(null);
 	const isUploading = isSubmitting && objectUrl !== null;
-
-	useEffect(() => {
-		if (currentImagePath && typeof currentImagePath === "string") {
-			setPreview(currentImagePath);
-		}
-	}, [currentImagePath]);
+	// The stored path while the field holds one; once a file is picked, its local preview.
+	const preview = typeof currentImagePath === "string" && currentImagePath ? currentImagePath : objectUrl;
 
 	useEffect(() => {
 		return () => {
@@ -44,7 +40,6 @@ export default function ImageUpload({ onChange, currentImagePath = "/face.jpg", 
 		if (objectUrl) URL.revokeObjectURL(objectUrl);
 		const nextObjectUrl = URL.createObjectURL(file);
 		setObjectUrl(nextObjectUrl);
-		setPreview(nextObjectUrl);
 		onChange(file);
 	}
 
@@ -71,6 +66,8 @@ export default function ImageUpload({ onChange, currentImagePath = "/face.jpg", 
 							<MaskIcon icon="person/person.svg" className="h-1/3 w-1/3 bg-[var(--subtle-text)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]" />
 						</span>
 					) : (
+						// A local blob preview of the picked file, which next/image can't optimize.
+						// eslint-disable-next-line @next/next/no-img-element
 						<img src={preview} alt="avatar" className="h-full w-full object-cover" />
 					)
 				) : (

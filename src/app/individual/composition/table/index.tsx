@@ -278,7 +278,10 @@ function SortableHeader({ label, sortKey, sort, onSort }: { label: string; sortK
 	);
 }
 
-export default function IndividualPerformanceTable({ users = [], isAllScope = false, currentSemesterId = null, currentSemesterCode }: IndividualPerformanceTableProps) {
+const EMPTY_GRADE_MAP: GradeMap = {};
+const NO_USERS: UserStat[] = [];
+
+export default function IndividualPerformanceTable({ users = NO_USERS, isAllScope = false, currentSemesterId = null, currentSemesterCode }: IndividualPerformanceTableProps) {
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const headerScrollRef = useRef<HTMLDivElement>(null);
 	const lastTableScrollRef = useRef({ left: 0, top: 0 });
@@ -299,14 +302,17 @@ export default function IndividualPerformanceTable({ users = [], isAllScope = fa
 			return nextValue;
 		}, {});
 	}, [users]);
-	const [gradesByUser, setGradesByUser] = useState<Record<string, GradeMap>>({});
-	const selectedGradeMap = selectedGradeUser
-		? gradesByUser[selectedGradeUser.id] || persistedGradesByUser[selectedGradeUser.id] || {}
-		: {};
-
-	useEffect(() => {
+	const [gradesByUser, setGradesByUser] = useState<Record<string, GradeMap>>(persistedGradesByUser);
+	// Fresh grades from the server replace local edits. Adjusted while rendering, not in an effect.
+	const [gradesSource, setGradesSource] = useState(persistedGradesByUser);
+	if (gradesSource !== persistedGradesByUser) {
+		setGradesSource(persistedGradesByUser);
 		setGradesByUser(persistedGradesByUser);
-	}, [persistedGradesByUser]);
+	}
+	// A shared empty map, so the grade editor doesn't see a new value (and reset its draft) on every render.
+	const selectedGradeMap = selectedGradeUser
+		? gradesByUser[selectedGradeUser.id] || persistedGradesByUser[selectedGradeUser.id] || EMPTY_GRADE_MAP
+		: EMPTY_GRADE_MAP;
 
 	useEffect(() => {
 		if (activeMode !== ACTION_MODES.editGrades) return;

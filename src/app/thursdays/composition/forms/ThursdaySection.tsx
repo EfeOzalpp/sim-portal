@@ -7,12 +7,13 @@ import { Select } from "@/components/select";
 import { FormField, FormStack } from "@/components/form";
 
 // Helpers
-import { Controller, useFormState, useWatch } from "react-hook-form";
+import { type Control, Controller, useFormState, useWatch } from "react-hook-form";
+import type { ThursdayFormValues } from "@/app/thursdays/composition/forms/thursday.transformers";
 import dayjs from "dayjs";
 import { getSemesterYear } from "@/components/domain/filters/semester-filter";
 
 interface ThursdaySectionProps {
-  control: any;
+  control: Control<ThursdayFormValues>;
   semesters?: Array<{ id: string; name: string }>;
 }
 

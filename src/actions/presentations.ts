@@ -10,6 +10,7 @@ import { PresentationSchema, PresentationInput } from "@/actions/schemas";
 
 // Helpers
 import { prisma } from "@/database";
+import type { Prisma } from "@prisma/client";
 import { isAllSemestersValue } from "@/constants/filters";
 import { getSelectedSemesterId } from "@/components/domain/filters/semester-filter";
 
@@ -54,7 +55,7 @@ export async function getFilteredPresentations(filters: PresentationFilters) {
 	return await action(async () => {
 		noStore();
 
-		let defaultSemester: any = { production: { thursday: { semester: { name: { contains: "" } } } } };
+		let defaultSemester: Prisma.PresentationWhereInput = { production: { thursday: { semester: { name: { contains: "" } } } } };
 
 		if (filters.semester === undefined) {
 			// No explicit filter provided - default to whatever the page-level

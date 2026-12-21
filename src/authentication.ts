@@ -98,7 +98,7 @@ const { handlers, signIn, signOut, auth: uncachedAuth } = NextAuth({
         name: token.name as string,
         picture: isBase64Image ? "/face.jpg" : picture,
         role: token.role as string,
-      } as any;
+      };
     },
 
     // Pass data from the JWT to the session object
@@ -145,12 +145,12 @@ async function getDevBypassSession() {
 // Every call site (layout, pages, form-content composition files, etc.) calls
 // auth() independently and expects its own DB round trip - cache() collapses
 // all of those into one prisma lookup per request instead of one per call site.
-const cachedAuth = cache((...args: any[]) => {
+const cachedAuth = cache((...args: unknown[]) => {
   if (isDevAuthBypassEnabled && args.length === 0) {
     return getDevBypassSession();
   }
 
-  return (uncachedAuth as (...authArgs: any[]) => ReturnType<typeof uncachedAuth>)(...args);
+  return (uncachedAuth as (...authArgs: unknown[]) => ReturnType<typeof uncachedAuth>)(...args);
 });
 
 export const auth = cachedAuth as typeof uncachedAuth;

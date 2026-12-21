@@ -3,6 +3,7 @@ import { getAllSemesters } from "@/actions/semesters";
 import { getPresentationTagSuggestions, getProductionTagSuggestions, getThursday, updateThursdayWithProductions } from "@/actions/thursdays";
 import { getAllUsers } from "@/actions/users";
 import ThursdayForm from "@/app/thursdays/composition/forms";
+import type { ThursdayWithProductionsInput } from "@/actions/schemas";
 import { THURSDAY_MODAL_PARAMS } from "@/constants/modal-params";
 
 interface EditThursdayFormContentProps {
@@ -29,7 +30,7 @@ export default async function EditThursdayFormContent({
 	const suggestedTags = tagSuggestionsResult.success ? tagSuggestionsResult.data : [];
 	const suggestedProductionTags = productionTagSuggestionsResult.success ? productionTagSuggestionsResult.data : [];
 
-	async function onSubmit(data: any) {
+	async function onSubmit(data: ThursdayWithProductionsInput) {
 		"use server";
 
 		const result = await updateThursdayWithProductions({ ...data, id: thursdayId });

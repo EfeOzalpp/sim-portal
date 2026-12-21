@@ -15,7 +15,8 @@ import { FormField, FormStack } from "@/components/form";
 import PresentationsField from "@/app/thursdays/composition/forms/PresentationsField";
 
 // Helpers
-import { Controller, useFormState } from "react-hook-form";
+import { type Control, Controller, useFormState } from "react-hook-form";
+import type { ThursdayFormValues } from "@/app/thursdays/composition/forms/thursday.transformers";
 import { isStaffRole } from "@/constants/roles";
 import { formatSemesterCode, getCurrentSemesterCode, normalizeSemesterCode } from "@/components/domain/filters/semester-filter";
 
@@ -39,7 +40,7 @@ const ALL_SEMESTERS_FILTER_VALUE = "all";
 
 interface ProductionFormProps {
   productionIndex: number;
-  control: any;
+  control: Control<ThursdayFormValues>;
   users: BasicUser[];
   semesters?: Array<{ id: string; name: string }>;
   suggestedTags?: string[];
@@ -56,7 +57,7 @@ export default function ProductionForm({
   suggestedProductionTags = [],
   onRemoveTagSuggestion,
 }: ProductionFormProps) {
-  const producerUsers = users.filter((u) => !isStaffRole((u as any).role));
+  const producerUsers = users.filter((u) => !isStaffRole(u.role));
 
   // Narrows which people show up as Producers & Faculty candidates to just
   // this semester's members - defaults to whichever semester matches today
@@ -170,7 +171,7 @@ export default function ProductionForm({
                 options={[
                   ...producerUsers,
                   ...users.filter(
-                    (u) => selectedIds.has(u.id) && isStaffRole((u as any).role)
+                    (u) => selectedIds.has(u.id) && isStaffRole(u.role)
                   ),
                 ]
                   .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""))

@@ -4,6 +4,7 @@ import { getAllUsers } from "@/actions/users";
 import { getAllSemesters } from "@/actions/semesters";
 import { createThursdayWithProductions, getPresentationTagSuggestions, getProductionTagSuggestions } from "@/actions/thursdays";
 import ThursdayForm from "@/app/thursdays/composition/forms";
+import type { ThursdayWithProductionsInput } from "@/actions/schemas";
 import { isAdminRole } from "@/constants/roles";
 import { THURSDAY_MODAL_PARAMS } from "@/constants/modal-params";
 
@@ -26,7 +27,7 @@ export default async function AddThursdayFormContent() {
 	const suggestedTags = tagSuggestionsResult.success ? tagSuggestionsResult.data : [];
 	const suggestedProductionTags = productionTagSuggestionsResult.success ? productionTagSuggestionsResult.data : [];
 
-	async function onSubmitAddThursday(data: any) {
+	async function onSubmitAddThursday(data: ThursdayWithProductionsInput) {
 		"use server";
 
 		const result = await createThursdayWithProductions(data);

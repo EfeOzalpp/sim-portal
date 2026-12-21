@@ -3,7 +3,12 @@ import { MaskIcon } from "@/theme/MaskIcon";
 import { formatShortMonthDayYear } from "@/constants/date-format";
 
 interface ProductionSummaryCardProps {
-  production: any;
+  production: {
+    id: string;
+    name: string;
+    location?: string | null;
+    thursday?: { id: string; date: Date | string } | null;
+  };
 }
 
 const metaIconClassName = "h-4 w-4 flex-none bg-[var(--app-text)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]";

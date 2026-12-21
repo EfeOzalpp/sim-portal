@@ -35,7 +35,8 @@ const ALL_SENTINEL = "All";
 
 interface FilterSelectProps extends Omit<SingleSelectProps, "value" | "onChange" | "options" | "loading" | "mode"> {
 	filter: string;
-	options?: Array<Record<string, any>>;
+	/** Any objects: valueKey and labelKey name the fields read from each. */
+	options?: ReadonlyArray<object>;
 	defaultValue?: string | number | null;
 	valueKey?: string;
 	labelKey?: string;
@@ -70,10 +71,10 @@ export function FilterSelect({
 			loading={isPending}
 			options={[
 				...allOption,
-				...options.map((option) => ({
-					value: option[valueKey],
-					label: option[labelKey],
-				})),
+				...options.map((option) => {
+					const fields = option as Record<string, unknown>;
+					return { value: String(fields[valueKey]), label: String(fields[labelKey]) };
+				}),
 			]}
 		/>
 	);

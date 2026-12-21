@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import type { Session } from "next-auth";
+import { useHtmlAttribute } from "@/hooks/useHtmlAttribute";
 import Button from "@/components/button";
 import { DesktopOnly } from "@/components/layout/breakpoints";
 import { PageChromeSlot } from "@/components/layout/PageChrome/slots";
@@ -11,28 +12,26 @@ import UserAccountLink from "@/app/layout-composition/NavBar/links/UserAccountLi
 import styles from "@/app/layout-composition/AppTopBar/AppTopBar.module.css";
 
 const DESKTOP_NAV_STORAGE_KEY = "sim-desktop-nav";
+const DESKTOP_NAV_ATTRIBUTE = "data-desktop-nav";
 
 interface AppTopBarProps {
 	user: Session["user"];
 }
 
 export default function AppTopBar({ user }: AppTopBarProps) {
-	const [isNavExpanded, setIsNavExpanded] = useState(false);
+	// html[data-desktop-nav] is the source of truth (the layout's CSS reads it too).
+	const isNavExpanded = useHtmlAttribute(DESKTOP_NAV_ATTRIBUTE) === "expanded";
 
+	// Restore the saved choice once on load.
 	useEffect(() => {
 		const storedValue = window.localStorage.getItem(DESKTOP_NAV_STORAGE_KEY);
-		const shouldExpand = storedValue === "expanded";
-		setIsNavExpanded(shouldExpand);
-		document.documentElement.dataset.desktopNav = shouldExpand ? "expanded" : "collapsed";
+		document.documentElement.setAttribute(DESKTOP_NAV_ATTRIBUTE, storedValue === "expanded" ? "expanded" : "collapsed");
 	}, []);
 
 	const toggleDesktopNav = () => {
-		setIsNavExpanded((currentValue) => {
-			const nextValue = !currentValue;
-			document.documentElement.dataset.desktopNav = nextValue ? "expanded" : "collapsed";
-			window.localStorage.setItem(DESKTOP_NAV_STORAGE_KEY, nextValue ? "expanded" : "collapsed");
-			return nextValue;
-		});
+		const nextValue = isNavExpanded ? "collapsed" : "expanded";
+		document.documentElement.setAttribute(DESKTOP_NAV_ATTRIBUTE, nextValue);
+		window.localStorage.setItem(DESKTOP_NAV_STORAGE_KEY, nextValue);
 	};
 
 	return (

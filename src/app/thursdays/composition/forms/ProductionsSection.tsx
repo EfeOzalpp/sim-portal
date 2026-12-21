@@ -21,10 +21,11 @@ import {
 } from "@/app/thursdays/composition/forms/thursdayFormClasses";
 
 // Helpers
-import { useFieldArray, useWatch } from "react-hook-form";
+import { type Control, useFieldArray, useWatch } from "react-hook-form";
+import type { ThursdayFormValues } from "@/app/thursdays/composition/forms/thursday.transformers";
 
 interface ProductionsSectionProps {
-  control: any;
+  control: Control<ThursdayFormValues>;
   users: BasicUser[];
   semesters?: Array<{ id: string; name: string }>;
   suggestedTags?: string[];
@@ -101,8 +102,8 @@ export default function ProductionsSection({
         <Collapse
           variant="modal"
           depth={2}
-          defaultValue={fields.map((f: any) => f.id)}
-          items={fields.map((field: any, pIndex) => {
+          defaultValue={fields.map((f) => f.id)}
+          items={fields.map((field, pIndex) => {
             const name = watchProductions?.[pIndex]?.name?.trim();
             const trigger = (
               <span style={!name ? { color: "var(--content-muted)" } : undefined}>

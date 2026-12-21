@@ -1,11 +1,18 @@
-import { UserInput } from "@/actions/schemas";
+import { UserFormValues, UserInput } from "@/actions/schemas";
 import { parseUserLinks } from "@/actions/user-links";
+import type { ActionData } from "@/actions/utilities";
+import type { getUser } from "@/actions/users";
 import { formatSemesterCode } from "@/components/domain/filters/semester-filter";
 import { ROLES } from "@/constants/roles";
 
-export const transformUserFromAPI = (user: any): UserInput | null => {
+export type UserDetail = ActionData<typeof getUser>;
+
+// The user form's values. image starts as the stored path; ImageUpload swaps in a File when a new photo is picked.
+export type UserFormData = Omit<UserFormValues, "image"> & { image?: string | File };
+
+export const transformUserFromAPI = (user: UserDetail | undefined): UserInput | null => {
   if (!user) return null;
-  const semesterIds = user.semesters?.map((s: any) => s.id) || [];
+  const semesterIds = user.semesters?.map((s) => s.id) || [];
 
   return {
     id: user.id,
@@ -18,12 +25,6 @@ export const transformUserFromAPI = (user: any): UserInput | null => {
     about: user.about || "",
     role: user.role || ROLES.student,
     semesterIds,
-    semesterCodes: user.semesters?.map((s: any) => formatSemesterCode(s.name)).filter(Boolean) || [],
-  };
-};
-
-export const transformUserPayload = (formData: any) => {
-  return {
-    ...formData,
+    semesterCodes: user.semesters?.map((s) => formatSemesterCode(s.name)).filter(Boolean) || [],
   };
 };

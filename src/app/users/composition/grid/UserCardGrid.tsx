@@ -43,9 +43,12 @@ export default function UserCardGrid({ users, isAdmin = false, searchTerm }: Use
 	const sentinelRef = useRef<HTMLDivElement>(null);
 
 	// Reset to the first batch whenever the underlying list changes, so switching filters doesn't start with a stale count.
-	useEffect(() => {
+	// Adjusted while rendering, not in an effect.
+	const [countedUsers, setCountedUsers] = useState(users);
+	if (countedUsers !== users) {
+		setCountedUsers(users);
 		setVisibleCount(BATCH_SIZE);
-	}, [users]);
+	}
 
 	// Observe the sentinel again if a refreshed list brings it back after an edit.
 	useEffect(() => {

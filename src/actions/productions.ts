@@ -53,7 +53,7 @@ export async function getAllProductions() {
 }
 
 // Create a new production and its associated presentations
-export async function addProduction(data: ProductionInput & { producers?: string[], thursday?: string, presentations?: any[] }) {
+export async function addProduction(data: ProductionInput & { producers?: string[], thursday?: string }) {
 	return await action(async () => {
 		await ensureAdmin();
 
@@ -99,7 +99,7 @@ export async function addProduction(data: ProductionInput & { producers?: string
 }
 
 // Update an existing production and manage its presentations (add/update/delete)
-export async function editProduction(data: ProductionInput & { producers?: string[], thursday?: string, presentations?: any[] }) {
+export async function editProduction(data: ProductionInput & { producers?: string[], thursday?: string }) {
 	return await action(async () => {
 		await ensureAdmin();
 
@@ -167,7 +167,7 @@ export async function editProduction(data: ProductionInput & { producers?: strin
 }
 
 // Optimized helper for updating production presentations within a larger transaction or standalone
-export async function updateProductionPresentations(productionData: ProductionInput & { producers?: string[], presentations?: any[] }) {
+export async function updateProductionPresentations(productionData: ProductionInput & { producers?: string[] }) {
 	return await action(async () => {
 		await ensureAdmin();
 

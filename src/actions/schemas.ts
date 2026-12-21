@@ -16,6 +16,8 @@ export const UserSchema = z.object({
 });
 
 export type UserInput = z.infer<typeof UserSchema>;
+// What a form sends before defaults are applied (e.g. semesterCodes may be left out).
+export type UserFormValues = z.input<typeof UserSchema>;
 
 export type BasicUser = {
 	id: string;
@@ -46,6 +48,14 @@ export const ThursdaySchema = z.object({
 });
 
 export type ThursdayInput = z.infer<typeof ThursdaySchema>;
+
+// A Day with its productions, as the Day form sends it. The date can still be empty: the server validates it.
+export type ThursdayWithProductionsInput = Omit<ThursdayInput, "date"> & {
+	date: ThursdayInput["date"] | null;
+	semesterId?: string | null;
+	productions: ProductionInput[];
+};
+
 
 export const PresentationSchema = z.object({
 	id: z.string().optional(),

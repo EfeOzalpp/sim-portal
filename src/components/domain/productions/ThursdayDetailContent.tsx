@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { getThursday } from "@/actions/thursdays";
-import ProductionCard from "@/components/domain/productions/ProductionCard";
+import ProductionCard, { type ProductionCardData } from "@/components/domain/productions/ProductionCard";
 import { normalizeThursdayName } from "@/helpers";
 import { isAdminRole } from "@/constants/roles";
 import { auth } from "@/authentication";
@@ -11,7 +11,7 @@ interface ThursdayDetailContentProps {
   thursdayId: string;
 }
 
-function isPlaceholderProduction(production: any) {
+function isPlaceholderProduction(production: ProductionCardData) {
   return (
     production.name === "Big Production" &&
     production.location === "Pozen Center" &&
@@ -41,8 +41,8 @@ export default async function ThursdayDetailContent({ thursdayId }: ThursdayDeta
   const isAdmin = isAdminRole(session?.user?.role);
 
   const thursday = result.data;
-  const displayProductions = thursday.productions.length > 0
-    ? thursday.productions.map((production: any) => (
+  const displayProductions: ProductionCardData[] = thursday.productions.length > 0
+    ? thursday.productions.map((production) => (
         isPlaceholderProduction(production)
           ? { ...production, isPlaceholderDisplay: true }
           : production
@@ -58,10 +58,10 @@ export default async function ThursdayDetailContent({ thursdayId }: ThursdayDeta
 
   return (
     <div className="flex flex-col">
-      {displayProductions.map((production: any, index: number) => (
+      {displayProductions.map((production, index) => (
         <ProductionCard
           key={production.id}
-          thursday={thursday as any}
+          thursday={thursday}
           production={production}
           productionIndex={index}
           productionCount={displayProductions.length}

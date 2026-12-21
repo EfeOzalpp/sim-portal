@@ -168,8 +168,8 @@ async function setup() {
         console.log("✅ Database connection successful!");
         isConnected = true;
         await pool.end();
-      } catch (error: any) {
-        console.error("❌ Database connection failed:", error.message);
+      } catch (error) {
+        console.error("❌ Database connection failed:", error instanceof Error ? error.message : error);
       }
     }
 

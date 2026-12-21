@@ -14,6 +14,7 @@ import {
 	getSemesterThursdayName,
 	isEmptyOrPlaceholderThursday,
 	getMidSemesterTimestamp,
+	isUniqueConstraintError,
 	action,
 } from "@/actions/utilities";
 import { SemesterSchema, SemesterInput, FilterSchema } from "@/actions/schemas";
@@ -22,8 +23,11 @@ import { SemesterSchema, SemesterInput, FilterSchema } from "@/actions/schemas";
 import { prisma } from "@/database";
 import { isAllSemestersValue } from "@/constants/filters";
 import { ROLES } from "@/constants/roles";
+import { GradeValue } from "@prisma/client";
+import type { SearchParamsLike } from "@/components/domain/filters/semester-filter";
 
-const gradeValues = new Set(["P", "NC", "INC", "W"]);
+const gradeValues = new Set<string>(Object.values(GradeValue));
+const isGradeValue = (grade: string): grade is GradeValue => gradeValues.has(grade);
 
 export async function getAllSemesters() {
 	return await action(async () => {
@@ -112,7 +116,7 @@ export async function getSemesterFromName(name?: string) {
 
 export async function getIndividualSemesterData(
 	semesterId: string,
-	rawFilters: any = {},
+	rawFilters: SearchParamsLike = {},
 	// Decoupled from semesterId: semesterId picks who's on the roster (people
 	// enrolled in that semester), this picks which semester's productions,
 	// presentations, and grades are shown for those people. Defaults to
@@ -311,7 +315,7 @@ export async function updateUserSemesterGrades(data: {
 			}
 
 			for (const [semesterId, grade] of gradeEntries) {
-				if (grade == null) {
+				if (grade == null || !isGradeValue(grade)) {
 					continue;
 				}
 
@@ -325,10 +329,10 @@ export async function updateUserSemesterGrades(data: {
 					create: {
 						userId: data.userId,
 						semesterId,
-						grade: grade as any,
+						grade,
 					},
 					update: {
-						grade: grade as any,
+						grade,
 					},
 				});
 			}
@@ -384,8 +388,8 @@ export async function addSemester(data: SemesterInput & { dates: string[], users
 			revalidatePath("/semester");
 			revalidatePath("/individual");
 			return semester;
-		} catch (error: any) {
-			if (error.code === "P2002") {
+		} catch (error) {
+			if (isUniqueConstraintError(error)) {
 				throw new Error("A semester with this name already exists.");
 			}
 			throw error;
@@ -393,7 +397,7 @@ export async function addSemester(data: SemesterInput & { dates: string[], users
 	});
 }
 
-export async function editSemester(data: { id: string, name: string, users: string[], dates?: [string, string] }) {
+export async function editSemester(data: { id: string, name: string, users: string[], dates?: string[] }) {
 	return await action(async () => {
 		await ensureAdmin();
 

@@ -15,7 +15,6 @@ type PresentationWithPresenters = Prisma.PresentationGetPayload<{
       select: {
         id: true;
         name: true;
-        image: true;
       };
     };
     production: {
@@ -23,6 +22,7 @@ type PresentationWithPresenters = Prisma.PresentationGetPayload<{
         thursday_id: true;
         thursday: {
           select: {
+            date: true;
             semester: {
               select: {
                 name: true;
@@ -58,8 +58,8 @@ export default function PresentationCard({
     )
   ));
 
-  const thursdayId = (presentation as any).production?.thursday_id;
-  const thursdayDate = (presentation as any).production?.thursday?.date;
+  const thursdayId = presentation.production?.thursday_id;
+  const thursdayDate = presentation.production?.thursday?.date;
   const formattedDate = formatShortMonthDayYear(thursdayDate);
 
   if (!isUserProfile) {

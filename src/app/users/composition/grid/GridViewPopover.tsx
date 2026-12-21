@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { usePeopleGridPreference } from "@/app/users/composition/grid/usePeopleGridPreference";
 import Popover from "@/components/popover";
 import Button from "@/components/button";
@@ -24,9 +24,12 @@ export default function GridViewPopover() {
 	const { cardsPerRow, setColumns, minCardsPerRow, maxCardsPerRow } = usePeopleGridPreference();
 	const [sliderValue, setSliderValue] = useState(cardsPerRow);
 
-	useEffect(() => {
+	// Snap the slider to the saved count whenever it changes. Adjusted while rendering, not in an effect.
+	const [syncedCardsPerRow, setSyncedCardsPerRow] = useState(cardsPerRow);
+	if (syncedCardsPerRow !== cardsPerRow) {
+		setSyncedCardsPerRow(cardsPerRow);
 		setSliderValue(cardsPerRow);
-	}, [cardsPerRow]);
+	}
 
 	function handleSliderChange(nextValue: string) {
 		const nextSliderValue = Number(nextValue);

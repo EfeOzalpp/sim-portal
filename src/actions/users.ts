@@ -10,18 +10,19 @@ import {
 	generateSemesterThursdays,
 	getDefaultProductionsForThursday,
 	getSemesterThursdayName,
+	isUniqueConstraintError,
 	action,
 } from "@/actions/utilities";
-import { UserSchema, UserInput, FilterSchema, FilterInputValues } from "@/actions/schemas";
+import { UserSchema, UserFormValues, FilterSchema } from "@/actions/schemas";
 import { serializeUserLinks } from "@/actions/user-links";
 import { deleteStoredUserImage, storeUserImage } from "@/actions/user-image-storage";
 
 // Helpers
 import { prisma } from "@/database";
 import { isAllSemestersValue } from "@/constants/filters";
-import { getSelectedSemesterId, normalizeSemesterCode } from "@/components/domain/filters/semester-filter";
+import { getSelectedSemesterId, normalizeSemesterCode, type SearchParamsLike } from "@/components/domain/filters/semester-filter";
 import { ROLES } from "@/constants/roles";
-import { Prisma } from "@prisma/client";
+import { Prisma, type Role } from "@prisma/client";
 
 // "__all__" is kept as a legacy fallback for any old saved/bookmarked
 // filter links from before this used the shared sentinel.
@@ -174,7 +175,7 @@ export async function getAllUsers() {
 // Shared by getFilteredUsers and getUserRoleCounts - the search+semester half
 // of the where clause, before role is layered on top (each caller handles
 // role differently: one filters by it, the other groups by it).
-async function getUserSearchAndSemesterWhere(rawFilters: any) {
+async function getUserSearchAndSemesterWhere(rawFilters: SearchParamsLike) {
 	const validation = FilterSchema.safeParse(rawFilters);
 	const validatedFilters = validation.success ? validation.data : {};
 
@@ -214,7 +215,7 @@ async function getUserSearchAndSemesterWhere(rawFilters: any) {
 	} satisfies Prisma.UserWhereInput;
 }
 
-export async function getFilteredUsers(rawFilters: any) {
+export async function getFilteredUsers(rawFilters: SearchParamsLike) {
 	return await action(async () => {
 		noStore();
 
@@ -231,8 +232,8 @@ export async function getFilteredUsers(rawFilters: any) {
 				? [validatedFilters.role]
 				: [];
 		const validRoles = new Set<string>(Object.values(ROLES));
-		const roleValues = rawRoles.filter((role): role is string => validRoles.has(role));
-		const roleQuery: Prisma.UserWhereInput = roleValues.length > 0 ? { role: { in: roleValues as any } } : {};
+		const roleValues = rawRoles.filter((role): role is Role => validRoles.has(role));
+		const roleQuery: Prisma.UserWhereInput = roleValues.length > 0 ? { role: { in: roleValues } } : {};
 
 		const baseWhere = await getUserSearchAndSemesterWhere(rawFilters);
 
@@ -258,7 +259,7 @@ export async function getFilteredUsers(rawFilters: any) {
 // Counts per role for RoleFilterPopover - respects the same search+semester
 // filters getFilteredUsers does, but never the role filter itself (picking
 // "Student" shouldn't make every other role's count vanish from the list).
-export async function getUserRoleCounts(rawFilters: any) {
+export async function getUserRoleCounts(rawFilters: SearchParamsLike) {
 	return await action(async () => {
 		noStore();
 
@@ -277,7 +278,7 @@ export async function getUserRoleCounts(rawFilters: any) {
 	});
 }
 
-export async function editUser(formData: UserInput) {
+export async function editUser(formData: UserFormValues) {
 	return await action(async () => {
 		const validation = UserSchema.safeParse(formData);
 		if (!validation.success) {
@@ -285,7 +286,7 @@ export async function editUser(formData: UserInput) {
 		}
 		const validatedFields = validation.data;
 		const { id, name, about, image, email, link, links, pronouns, role, semesterIds, semesterCodes } = validatedFields;
-		const hasSemesterCodes = Array.isArray((formData as any).semesterCodes);
+		const hasSemesterCodes = Array.isArray(formData.semesterCodes);
 		const serializedLinks = serializeUserLinks(links?.length ? links : link);
 		
 		const { user: currentUser, isAdmin } = await getAuthSession();
@@ -342,8 +343,8 @@ export async function editUser(formData: UserInput) {
 			revalidatePath("/semester");
 			revalidatePath("/thursdays");
 			return updatedUser;
-		} catch (error: any) {
-			if (error instanceof Error && (error as any).code === "P2002") {
+		} catch (error) {
+			if (isUniqueConstraintError(error)) {
 				throw new Error("A user with this email already exists.");
 			}
 			throw error;
@@ -351,7 +352,7 @@ export async function editUser(formData: UserInput) {
 	});
 }
 
-export async function addUser(formData: UserInput) {
+export async function addUser(formData: UserFormValues) {
 	return await action(async () => {
 		await ensureAdmin();
 
@@ -361,7 +362,7 @@ export async function addUser(formData: UserInput) {
 		}
 		const validatedFields = validation.data;
 		const { semesterIds, semesterCodes, links, link, ...userData } = validatedFields;
-		const hasSemesterCodes = Array.isArray((formData as any).semesterCodes);
+		const hasSemesterCodes = Array.isArray(formData.semesterCodes);
 		const serializedLinks = serializeUserLinks(links?.length ? links : link);
 
 		try {
@@ -387,8 +388,8 @@ export async function addUser(formData: UserInput) {
 			revalidatePath("/semester");
 			revalidatePath("/thursdays");
 			return newUser;
-		} catch (error: any) {
-			if (error instanceof Error && (error as any).code === "P2002") {
+		} catch (error) {
+			if (isUniqueConstraintError(error)) {
 				throw new Error("A user with this email already exists.");
 			}
 			throw error;
@@ -396,7 +397,7 @@ export async function addUser(formData: UserInput) {
 	});
 }
 
-export async function removeUser(user: any) {
+export async function removeUser(user: { id: string }) {
 	return await action(async () => {
 		await ensureAdmin();
 
