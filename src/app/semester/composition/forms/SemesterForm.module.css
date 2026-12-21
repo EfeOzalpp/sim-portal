@@ -1,0 +1,24 @@
+.body {
+	container-type: inline-size;
+}
+
+.nameRow {
+	display: grid;
+	width: 100%;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 2.5rem 1rem;
+}
+
+.nameField {
+	width: 100%;
+}
+
+@container (min-width: 30rem) {
+	.nameRow {
+		grid-template-columns: max-content minmax(0, 1fr);
+	}
+
+	.nameField {
+		width: 10rem;
+	}
+}

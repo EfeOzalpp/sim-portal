@@ -20,8 +20,8 @@ Ensure you have the following installed:
 
 ```bash
 # Clone the repository
-git clone https://github.com/aefader00/sim-next-app.git
-cd sim-next-app
+git clone https://github.com/EfeOzalpp/sim-portal.git
+cd sim-portal
 
 # Install dependencies
 npm install
@@ -50,21 +50,7 @@ npm run dev
 
 Access the app at [http://localhost:3000](http://localhost:3000).
 
-### Video demo database
-
-The recording dataset uses a separate PostgreSQL database named `sim_video`.
-Its seed has two hard guards: `DATABASE_URL` must end in `/sim_video`, and
-`ALLOW_VIDEO_SEED` must be `true`.
-
-1. Copy `.env.video.example` to `.env.video` and fill in the recording account
-   and OAuth values. The real `.env.video` file is ignored by Git.
-2. Apply the schema with `npm run db:push:video`.
-3. Create or reset the 75 fictional profiles with `npm run db:seed:video`.
-4. Start the isolated recording app with `npm run dev:video`.
-
-The video seed creates 67 students, 5 staff, and 3 admins distributed across
-ten mock semesters from `SP22` through `FA26`. Never use the regular
-`npm run db:seed` command for the recording database.
+For the recording environment, see [Video demo setup](DEMO.md).
 
 ---
 
@@ -125,6 +111,37 @@ Always back up the database before manual edits or migrations:
 
 ```bash
 pg_dump -U sim sim > backup_$(date +%Y%m%d).sql
+```
+
+### Persistent User Images
+
+Production images must live outside the application checkout so a
+deployment cannot replace them.
+
+On the IONOS host, create a persistent directory owned by the account running
+the PM2 application and readable by nginx:
+
+```bash
+sudo install -d -m 0755 -o <pm2-user> -g www-data /var/lib/sim/user-images
+```
+
+Set these values in the production environment before building and restarting:
+
+```bash
+IMAGE_STORAGE_DIR=/var/lib/sim/user-images
+NEXT_PUBLIC_IMAGE_ORIGIN=https://massartsim.fun
+```
+
+Serve the persistent directory directly from nginx:
+
+```nginx
+location ^~ /media/user-images/ {
+    alias /var/lib/sim/user-images/;
+    access_log off;
+    expires 1y;
+    add_header Cache-Control "public, immutable";
+    add_header X-Content-Type-Options "nosniff" always;
+}
 ```
 
 ---

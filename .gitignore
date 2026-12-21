@@ -5,6 +5,9 @@
 
 .vscode
 /database/backups/*.sql
+/database/backups/thursday-date-drill/
+/database/backups/user-images/
+/database/uploads/
 
 # testing
 /coverage
@@ -12,9 +15,14 @@
 # next.js
 /.next/
 /out/
+/next-env.d.ts
 
 # production
 /build
+
+# claude
+.claude
+/CLAUDE.md
 
 # misc
 .DS_Store
@@ -42,3 +50,4 @@ npm-debug.log*
 
 # uploads
 /public/faces/
+/public/media/user-images/

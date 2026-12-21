@@ -1,0 +1,81 @@
+.root {
+	container-type: inline-size;
+	display: flex;
+	flex-direction: column;
+	gap: 1.5rem;
+}
+
+.list {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 0.5rem 1.5rem;
+}
+
+.list > p {
+	grid-column: 1 / -1;
+}
+
+.row {
+	grid-column: 1 / -1;
+	display: grid;
+	grid-template-columns: subgrid;
+	align-items: center;
+	row-gap: 0.75rem;
+	background: var(--modal-surface-2);
+	padding: 1rem;
+}
+
+.grades {
+	display: flex;
+	min-width: 0;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 0.75rem;
+}
+
+.gradeOption {
+	display: inline-flex;
+	min-height: 2.25rem;
+	align-items: center;
+	justify-content: center;
+	gap: 0.375rem;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	padding: 0 0.5rem;
+	color: var(--app-text);
+	cursor: pointer;
+}
+
+.gradeOption:hover {
+	background: var(--input-modal-dropdown-selected-bg);
+}
+
+.gradeOption[aria-pressed="true"] {
+	color: var(--select-checkbox-active-bg);
+}
+
+.gradeOption[aria-pressed="true"]:hover {
+	color: var(--app-text);
+}
+
+.gradeOptionCheck {
+	width: 1rem;
+	height: 1rem;
+	flex: none;
+	background: currentColor;
+	mask-position: center;
+	mask-repeat: no-repeat;
+	mask-size: contain;
+}
+
+@container (min-width: 32rem) {
+	.list {
+		grid-template-columns: minmax(8rem, max-content) minmax(0, 1fr);
+	}
+
+	.grades {
+		justify-content: flex-end;
+	}
+}

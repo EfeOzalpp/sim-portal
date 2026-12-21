@@ -1,6 +1,7 @@
-import { editSemester, getSemester } from "@/actions/semesters";
+import { editSemester, getAllSemesters, getSemester } from "@/actions/semesters";
 import { getAllUsers } from "@/actions/users";
-import SemesterForm from "@/components/forms/semester/SemesterForm";
+import SemesterForm from "@/app/semester/composition/forms";
+import type { SemesterPayload } from "@/app/semester/composition/forms/semester.transformers";
 import { notFound, redirect } from "next/navigation";
 
 interface EditSemesterFormContentProps {
@@ -15,15 +16,15 @@ export default async function EditSemesterFormContent({
 		notFound();
 	}
 
-	const semester = {
-		...result.data,
-		users: result.data.users.map((u) => ({ ...u, name: u.name })),
-	};
+	const semester = result.data;
 
 	const usersResult = await getAllUsers();
-	const users = usersResult.success ? usersResult.data.map((u: any) => ({ ...u, name: u.name })) : [];
+	const users = usersResult.success ? usersResult.data : [];
 
-	async function onSubmitEditSemester(data: any) {
+	const semestersResult = await getAllSemesters();
+	const semesters = semestersResult.success ? semestersResult.data : [];
+
+	async function onSubmitEditSemester(data: SemesterPayload) {
 		"use server";
 
 		const result = await editSemester({ ...data, id: semesterId });
@@ -38,6 +39,7 @@ export default async function EditSemesterFormContent({
 			onSubmit={onSubmitEditSemester}
 			semester={semester}
 			users={users}
+			semesters={semesters}
 		/>
 	);
 }

@@ -1,0 +1,276 @@
+@media (max-width: 768px) {
+	/* Top bar: hamburger + SIM brand, always visible */
+	.topBar {
+		--mobile-chrome-collapse: 0;
+
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0;
+		width: 100%;
+		box-sizing: border-box;
+		box-shadow: inset 0 -1px 0 var(--page-bar-border, transparent);
+	}
+
+	.menuLogoFilter {
+		width: 100%;
+		padding-bottom: calc(var(--mobile-chrome-collapse) * 0.5rem);
+	}
+
+	.menuLogoFilterRow {
+		position: relative;
+		display: flex;
+		flex-direction: row;
+		width: 100%;
+		height: calc(1.625rem * 1.25 + 2.375rem + 0.75rem);
+		min-width: 0;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.25rem 0.5rem 0;
+		flex-wrap: nowrap;
+		overflow: hidden;
+		box-sizing: border-box;
+	}
+
+	.brand {
+		flex: 0 0 auto;
+		min-width: 0;
+		color: var(--app-brand);
+		white-space: nowrap;
+	}
+
+	.menuControls {
+		display: flex;
+		align-items: center;
+		gap: 0.25rem;
+		flex: none;
+		margin-left: auto;
+	}
+
+	.menuControls :global(.btn-icon) > :first-child {
+		width: 1.5rem;
+		height: 1.5rem;
+	}
+
+	.searchSlot {
+		flex: none;
+	}
+
+	/* The search control owns its appearance; this host places its overlay. */
+	.searchSlot > [data-page-search-panel] {
+		position: absolute;
+		inset: 50% 3.5rem auto 0.5rem;
+		transform: translateY(-50%);
+		z-index: 2;
+	}
+
+	.searchSlot:empty,
+	.topTitleSlot:empty,
+	.pageFilterSlot:empty {
+		display: none;
+	}
+
+	.menuLogoFilterRow:has([data-mobile-search-open="true"]) > :not(.menuControls),
+	.menuLogoFilterRow:has([data-mobile-search-open="true"]) .pageFilterSlot {
+		visibility: hidden;
+	}
+
+	.pageFilterSlot {
+		flex: none;
+		display: flex;
+		align-items: center;
+		min-width: 0;
+	}
+
+	.topTitleSlot {
+		flex: 1 1 0%;
+		min-width: 0;
+		padding-left: 1.8rem;
+	}
+
+	.topBar:has([data-mobile-title-only]) [data-mobile-page-chrome] {
+		display: none;
+	}
+
+	.topBar:has([data-mobile-title-only]) .menuLogoFilter {
+		padding-bottom: 0;
+	}
+
+	.menuButton {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex: 0 0 2.25rem;
+		width: 2.25rem;
+		height: 2.25rem;
+		padding: 0;
+		border: none;
+		border-radius: 50%;
+		background: transparent;
+		cursor: pointer;
+		color: var(--nav-item-text);
+	}
+
+	.menuButton:hover {
+		background: var(--page-icon-bg-hover);
+	}
+
+	.menuButton:active,
+	.menuButton[aria-expanded="true"] {
+		background: var(--page-icon-bg-active, var(--page-button-bg-active));
+	}
+
+	.menuIconAsset {
+		display: block;
+		width: 1.375rem;
+		height: 1.375rem;
+		background: currentColor;
+		mask-image: url("../../../theme/assets/menu/menu.svg");
+		mask-position: center;
+		mask-repeat: no-repeat;
+		mask-size: 1.375rem 1.375rem;
+		-webkit-mask-image: url("../../../theme/assets/menu/menu.svg");
+		-webkit-mask-position: center;
+		-webkit-mask-repeat: no-repeat;
+		-webkit-mask-size: 1.375rem 1.375rem;
+	}
+
+	/* Backdrop: dims content area behind open panel */
+	.backdrop {
+		display: block;
+		position: fixed;
+		inset: 0;
+		z-index: 55;
+		background: var(--scrim);
+	}
+
+	/* Slide-in panel: full-height, 80vw */
+	.panel {
+		display: block;
+		position: fixed;
+		top: 0;
+		left: 0;
+		bottom: 0;
+		width: min(16rem, 86vw);
+		z-index: 60;
+		background: var(--nav-hover-opened-bg, var(--modal-surface));
+		transform: translateX(-100%);
+		transition: transform 220ms ease;
+		box-sizing: border-box;
+	}
+
+	.panelOpen {
+		transform: translateX(0);
+	}
+
+	/* Keep account controls visible while related links scroll independently. */
+	.panelInner {
+		--nav-icon-size: 1.375rem;
+		--nav-icon-slot-size: 1.75rem;
+
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		height: 100%;
+		box-sizing: border-box;
+		padding: 0.5rem 0.5rem max(0.5rem, env(safe-area-inset-bottom)) 0;
+		overflow-y: hidden;
+		overflow-x: hidden;
+		min-width: 0;
+		overscroll-behavior: contain;
+	}
+
+	.primaryNavigation {
+		width: 100%;
+		min-width: 0;
+		flex: none;
+	}
+
+	.primaryNavigation :global(.btn-nav) {
+		border-top-left-radius: 0;
+		border-bottom-left-radius: 0;
+		border-top-right-radius: 0.375rem;
+		border-bottom-right-radius: 0.375rem;
+	}
+
+	.relatedLinks {
+		flex: 1 1 auto;
+		min-height: 0;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+	}
+
+	.panelFooter {
+		flex: none;
+	}
+
+	/* Panel header: SIM centered, close arrow at right */
+	.panelHeader {
+		flex: none;
+		display: grid;
+		grid-template-columns: 2.5rem 1fr 2.5rem;
+		align-items: center;
+		padding-block: 0.5rem;
+		margin-bottom: 0.5rem;
+	}
+
+	.panelBrand {
+		grid-column-start: 2;
+		text-align: center;
+		color: var(--app-brand);
+	}
+
+	/* Close button: sits in the third column of the header row, same size as menu button */
+	.closeButton {
+		grid-column: 3;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 2.25rem;
+		height: 2.25rem;
+		padding: 0;
+		border: none;
+		border-radius: 12px;
+		background: transparent;
+		cursor: pointer;
+		color: var(--app-icon);
+	}
+
+	.closeButton:hover {
+		background: var(--nav-hover-bg);
+	}
+
+	.closeIconAsset {
+		display: block;
+		width: 1.375rem;
+		height: 1.375rem;
+		background: currentColor;
+		mask-image: url("../../../theme/assets/arrow/left.svg");
+		mask-position: center;
+		mask-repeat: no-repeat;
+		mask-size: 1.375rem 1.375rem;
+		-webkit-mask-image: url("../../../theme/assets/arrow/left.svg");
+		-webkit-mask-position: center;
+		-webkit-mask-repeat: no-repeat;
+		-webkit-mask-size: 1.375rem 1.375rem;
+	}
+
+	.themeNav {
+		width: 100%;
+		min-width: 0;
+	}
+
+	.themeNav > *,
+	.themeNav :global(.btn) {
+		width: 100%;
+		min-width: 0;
+	}
+
+	.colorThemeNav {
+		flex: none;
+	}
+
+	.accountNav a {
+		text-decoration: none;
+	}
+}

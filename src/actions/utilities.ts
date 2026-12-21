@@ -1,33 +1,70 @@
 import { prisma } from "@/database";
 import { Prisma } from "@prisma/client";
+import { normalizeSemesterCode } from "@/components/domain/filters/semester-filter";
+import { generateThursdayDates } from "@/constants/semester-calendar";
 
-// Fetch all semesters with their thursdays and associated users
+// Sortable key from a semester's own code (SP/FA + year) - two "slots" per
+// year, Spring before Fall, so e.g. FA26 sorts just after SP26. Doesn't
+// depend on any Thursday existing under the semester yet, unlike sorting by
+// first-Thursday-date (below) - a freshly created semester has none, and
+// used to always sort first regardless of what year/season it represents.
+// Unparseable names sort last.
+function getSemesterSortKey(name: string): number {
+	const code = normalizeSemesterCode(name);
+	if (!code) return -Infinity;
+
+	const season = code.slice(0, 2);
+	const year = Number(code.slice(2));
+	return year * 2 + (season === "FA" ? 1 : 0);
+}
+
+// Fetch all semesters with their thursdays and associated users - heavy
+// (nested thursdays/productions/users per semester). Only semester/page.tsx
+// (SemesterCardGrid's thursday-count/date-range display) actually needs
+// this; everywhere else just wants {id, name} for a picker - use
+// getSemesterOptions below for those instead, so a plain filter-select
+// navigation isn't paying for this whole nested query every time.
 export async function getAllSemesters() {
 	try {
 		const semesters = await prisma.semester.findMany({
 			select: {
 				id: true,
 				name: true,
-				thursdays: { 
+				thursdays: {
 					orderBy: { date: "asc" },
 					select: {
 						id: true,
 						date: true,
 						productions: { select: { id: true } }
-					} 
-				}, 
+					}
+				},
 				users: {
-					select: { id: true, name: true, image: true }
+					select: { id: true, name: true, image: true, role: true }
 				}
 			},
 		});
 
-		// Sort Semesters by their first Thursday date
-		semesters.sort((a, b) => {
-			const aFirstThursdayDate = a.thursdays.length > 0 ? a.thursdays[0].date.getTime() : Infinity;
-			const bFirstThursdayDate = b.thursdays.length > 0 ? b.thursdays[0].date.getTime() : Infinity;
-			return bFirstThursdayDate - aFirstThursdayDate;
+		// Sort by the semester's own code (SP/FA + year), newest first.
+		semesters.sort((a, b) => getSemesterSortKey(b.name) - getSemesterSortKey(a.name));
+
+		return semesters;
+	} catch (error) {
+		console.error("Database Error:", error);
+		throw new Error("Failed to fetch Semesters.");
+	}
+}
+
+// Lightweight {id, name} version of getAllSemesters, for the many spots that
+// only ever feed a semester picker/dropdown or do id/name matching - see the
+// comment on getAllSemesters above for why this exists as its own query
+// instead of just reusing that one's result.
+export async function getSemesterOptions() {
+	try {
+		const semesters = await prisma.semester.findMany({
+			select: { id: true, name: true },
 		});
+
+		semesters.sort((a, b) => getSemesterSortKey(b.name) - getSemesterSortKey(a.name));
 
 		return semesters;
 	} catch (error) {
@@ -38,28 +75,7 @@ export async function getAllSemesters() {
 
 // Generate all Thursday dates within a given range
 export async function generateSemesterThursdays(dateRange: [string, string] | (string | Date)[]) {
-	if (!Array.isArray(dateRange) || dateRange.length !== 2) {
-		return [];
-	}
-
-	const startDate = new Date(dateRange[0]);
-	const endDate = new Date(dateRange[1]);
-
-	if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || startDate > endDate) {
-		return [];
-	}
-
-	const dates: Date[] = [];
-	let current = new Date(startDate);
-
-	while (current <= endDate) {
-		if (current.getDay() === 4) {
-			dates.push(new Date(current));
-		}
-		current.setDate(current.getDate() + 1);
-	}
-
-	return dates;
+	return Array.isArray(dateRange) ? generateThursdayDates(dateRange) : [];
 }
 
 // Determine the name of a Thursday based on its position in the semester
@@ -87,6 +103,7 @@ export function isPlaceholderBigProduction(production: ProductionWithDetails) {
 	return (
 		production.name === "Big Production" &&
 		production.location === "Pozen Center" &&
+		(production.tags?.length ?? 0) === 0 &&
 		(production.presentations?.length ?? 0) === 0 &&
 		(production.producers?.length ?? 0) === 0
 	);
@@ -114,18 +131,28 @@ export function getMidSemesterTimestamp(thursdays: Array<{ date: Date }>): numbe
 	return (startDate.getTime() + endDate.getTime()) / 2;
 }
 
-export type ActionResult<T> = 
+// Prisma's unique-constraint violation (e.g. a duplicate email or semester name).
+export function isUniqueConstraintError(error: unknown) {
+	return error instanceof Error && "code" in error && error.code === "P2002";
+}
+
+export type ActionResult<T> =
   | { success: true; data: T }
   | { success: false; error: string };
+
+// The data a successful call to an `action`-wrapped server function returns.
+export type ActionData<F extends (...args: never[]) => Promise<ActionResult<unknown>>> =
+	Extract<Awaited<ReturnType<F>>, { success: true }>["data"];
 
 // Standard wrapper for Server Actions to provide consistent error handling
 export async function action<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
 	try {
 		const data = await fn();
 		return { success: true, data };
-	} catch (error: any) {
+	} catch (error) {
 		// Forward framework-level redirects
-		if (error.message === "NEXT_REDIRECT" || (error.digest && typeof error.digest === "string" && error.digest.includes("NEXT_REDIRECT"))) {
+		const { message, digest } = (error ?? {}) as { message?: unknown; digest?: unknown };
+		if (message === "NEXT_REDIRECT" || (typeof digest === "string" && digest.includes("NEXT_REDIRECT"))) {
 			throw error;
 		}
 		console.error("Action Error:", error);

@@ -1,0 +1,67 @@
+/*
+ * Tailwind is introduced without Preflight because Antd's reset and the
+ * existing app-wide element styles already own that responsibility.
+ *
+ * source("../..") preserves Tailwind's project-root scan scope.
+ */
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source("../..");
+
+/* Match Tailwind's dark: variant to the app's existing theme attribute. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+ * The app's design tokens are just colors now (see styling-theme.css) —
+ * spacing, radius, border-width, and type all use Tailwind's own scale
+ * directly. The exceptions are the self-hosted fonts: Figtree replaces the
+ * default `font-sans` stack, and "Sour Gummy" is registered as a real
+ * `font-heading` utility instead of an arbitrary-value bracket.
+ */
+@theme {
+	--font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
+	--font-heading: "Sour Gummy", var(--font-sans);
+}
+
+@keyframes modal-slide-up {
+	from {
+		transform: translateY(100%);
+	}
+
+	to {
+		transform: translateY(0);
+	}
+}
+
+@keyframes toast-in {
+	from {
+		opacity: 0;
+		transform: translateY(-0.5rem);
+	}
+
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+@keyframes toast-out {
+	from {
+		opacity: 1;
+		transform: translateY(0);
+	}
+
+	to {
+		opacity: 0;
+		transform: translateY(-0.5rem);
+	}
+}
+
+@media print {
+	@page {
+		size: legal landscape;
+		margin: 0.25in 0.3in;
+	}
+
+}

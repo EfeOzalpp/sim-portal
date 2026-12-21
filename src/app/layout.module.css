@@ -1,94 +1,130 @@
-/*
- * These rules place route-owned children relative to one another. Keeping
- * them here is clearer than encoding multi-level :has()/:not() selectors as
- * Tailwind arbitrary variants on the root layout element.
- */
+/* Position route-owned content within the app shell. */
 
 .contentDivider > * {
 	grid-column: 1 / -1;
 	min-width: 0;
 }
 
-.contentDivider > [data-page-title] {
-	grid-column: 1 / -1;
-	grid-row: 1;
+.mobileNav {
+	width: 100%;
 }
 
-.contentDivider > [data-page-content] {
+@media (max-width: 768px) {
+	.mobileNav:has([data-action-mode-button][aria-pressed="true"]) {
+		z-index: 260;
+	}
+
+	.desktopNav {
+		display: none;
+	}
+}
+
+@media (min-width: 769px) {
+	.mobileNav {
+		display: none;
+	}
+
+	.bodyDivider {
+		flex-direction: row;
+		overflow: visible;
+	}
+
+	.contentDivider {
+		position: relative;
+		margin-left: var(--page-gutter);
+		grid-template-rows: minmax(0, 1fr);
+		overflow: visible;
+		transition: margin-left 160ms ease;
+	}
+
+	:global(html:not([data-desktop-nav="expanded"])) .contentDivider {
+		margin-left: 0;
+	}
+
+	.desktopNav {
+		width: var(--nav-rail-collapsed-width);
+		transition: width 160ms ease;
+	}
+
+	:global(html[data-desktop-nav="expanded"]) .desktopNav {
+		width: var(--nav-rail-expanded-width);
+		z-index: auto;
+		isolation: isolate;
+	}
+}
+
+.contentDivider > [data-page-content],
+.contentDivider > [data-page-frame] > [data-page-content] {
 	display: contents;
 }
 
-.contentDivider > [data-page-content] > [data-content-nav] {
-	position: sticky;
-	top: 0;
-	grid-column: 1;
-	grid-row: 1 / -1;
-	align-self: start;
-	z-index: auto;
-	block-size: 100dvh;
-	max-block-size: 100dvh;
-	min-height: 0;
-}
-
-.contentDivider > [data-page-content][data-action-mode-active="true"] > [data-content-nav] {
-	z-index: 35;
-	border-right-color: color-mix(in srgb, var(--app-border) 50%, #000000);
-}
-
-.contentDivider > [data-page-content][data-action-mode-active="true"] > [data-content-nav]::after {
-	content: "";
-	position: absolute;
-	inset: 0;
-	z-index: 20;
-	background: rgba(0, 0, 0, 0.5);
-	pointer-events: none;
-}
-
-.contentDivider > [data-page-content] > :not([data-content-nav]):not([data-action-mode-backdrop]) {
+.contentDivider > [data-page-frame] {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-rows: minmax(0, 1fr);
 	min-width: 0;
 	min-height: 0;
-	padding-top: var(--spacing-sm);
+	margin-top: -8px;
+}
+
+.contentDivider > [data-page-content] > :not([data-action-mode-backdrop]),
+.contentDivider > [data-page-frame] > [data-page-content] > :not([data-action-mode-backdrop]) {
+	min-width: 0;
+	min-height: 0;
 	overflow: visible;
 	overscroll-behavior: contain;
+	/* Keep bottom padding after the content rather than the grid row. */
+	align-self: start;
 }
 
-.contentDivider > [data-page-content] > [data-full-bleed-content]:not([data-content-nav]):not([data-action-mode-backdrop]) {
+.contentDivider > [data-page-content] > [data-full-bleed-content]:not([data-action-mode-backdrop]),
+.contentDivider > [data-page-frame] > [data-page-content] > [data-full-bleed-content]:not([data-action-mode-backdrop]) {
 	padding-top: 0;
+	align-self: stretch;
 }
 
-.contentDivider > :not([data-page-title]):not([data-page-content]) {
+@media print {
+	.contentDivider > [data-page-content] > :not([data-action-mode-backdrop]),
+	.contentDivider > [data-page-frame] > [data-page-content] > :not([data-action-mode-backdrop]) {
+		padding-block: 0;
+	}
+}
+
+.contentDivider > :not([data-page-content]):not([data-page-frame]) {
 	grid-row: 1 / -1;
 	min-height: 0;
 	overflow: auto;
 }
 
+/* Centered routes fill the available height. */
+.contentDivider:has(> [data-center-content]) {
+	grid-template-rows: minmax(0, 1fr);
+}
+
 @media (min-width: 769px) {
-	.contentDivider:has(> [data-page-content] > [data-content-nav]) {
-		grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);
+	/* Scroll route content independently of main. */
+	.contentDivider > [data-page-content] > :not([data-action-mode-backdrop]),
+	.contentDivider > [data-page-frame] > [data-page-content] > :not([data-action-mode-backdrop]) {
+		height: 100%;
+		overflow-y: auto;
 	}
 
-	.contentDivider:has(> [data-page-content] > [data-content-nav]) > [data-page-title] {
-		grid-column: 2;
+	.contentDivider > [data-page-content] > [data-full-bleed-content]:not([data-action-mode-backdrop]),
+	.contentDivider > [data-page-frame] > [data-page-content] > [data-full-bleed-content]:not([data-action-mode-backdrop]) {
+		overflow: visible;
 	}
 
-	.contentDivider > [data-page-content] > :not([data-content-nav]):not([data-action-mode-backdrop]) {
-		grid-column: 2;
-		grid-row: 2;
+	.contentDivider > [data-page-frame] {
+		height: 100%;
 	}
 }
 
 @media (max-width: 768px) {
 	/* Reset explicit grid placement from desktop rules */
-	.contentDivider > [data-page-content] > :not([data-content-nav]):not([data-action-mode-backdrop]) {
+	.contentDivider > [data-page-content] > :not([data-action-mode-backdrop]),
+	.contentDivider > [data-page-frame] > [data-page-content] > :not([data-action-mode-backdrop]) {
 		grid-column: 1;
 		grid-row: auto;
 		top: -1px;
-	}
-
-	/* Mobile content bar: full width, flows after page title, sticks when scrolled */
-	.contentDivider > [data-page-content] > [data-mobile-content-bar] {
-		grid-column: 1 / -1;
-		padding-top: 0;
-		top: -3px;
 	}
 }

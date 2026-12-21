@@ -1,8 +1,13 @@
+// React & Next.js
 import { notFound } from "next/navigation";
 
+// Actions
 import { getThursday } from "@/actions/thursdays";
-import NavContent from "@/components/layout/NavContent";
+
+// Components
 import CloseButton from "@/components/primitives/CloseButton";
+
+// Composition
 import EditThursdayFormContent from "@/app/thursdays/[id]/edit/EditThursdayFormContent";
 
 interface EditThursdayProps {
@@ -20,11 +25,10 @@ export default async function EditThursday({ params }: EditThursdayProps) {
 
 	return (
 		<>
-			<NavContent
-				className="mx-auto max-w-[50%] border-b border-[var(--app-border)]"
-				start={<h2>Edit Day</h2>}
-				end={<CloseButton href={`/thursdays?thursdayId=${id}`} />}
-			/>
+			<header className="mx-auto flex max-w-[50%] items-center justify-between border-b border-[var(--page-bg-border)] py-3">
+				<h2 className="m-0">Edit Day</h2>
+				<CloseButton href={`/thursdays?thursdayId=${id}`} />
+			</header>
 			<div className="mx-auto max-w-[50%] pb-4">
 				<div className="content-card">
 					<EditThursdayFormContent thursdayId={id} />

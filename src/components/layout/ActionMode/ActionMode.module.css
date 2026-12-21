@@ -5,110 +5,19 @@
 .backdrop {
 	position: fixed;
 	inset: 0;
-	z-index: 25;
+	z-index: 250;
 	margin: 0;
 	padding: 0;
-	background: rgba(0, 0, 0, 0.5);
+	background: var(--scrim);
 	border: 0;
 	cursor: default;
+	/* Native touch, trackpad, wheel, and scrollbar scrolling pass through the visual scrim. */
 	pointer-events: none;
 }
 
-.actionButtonShell {
-	position: relative;
-	display: flex;
-	width: 100%;
-	min-width: 0;
-}
-
-.actionButtonShell[data-action-mode-active="true"] {
-	z-index: 40;
-}
-
-.actionButtonShell > div[class*="wrapper"],
-.actionButtonShell > div[class*="wrapper"] > *,
-.actionButtonShell :global(.ant-btn) {
-	width: 100%;
-	min-width: 0;
-}
-
-.actionButtonShell[data-action-mode-active="true"] :global(.ant-btn.action-button) {
-	background: var(--button-bg-active);
-	border-color: var(--button-border-active, var(--button-border));
-	color: var(--button-text-active, var(--button-text));
-}
-
-.actionButtonShell[data-action-mode-button="delete-users"][data-action-mode-active="true"] :global(.ant-btn.action-button),
-.actionButtonShell[data-action-mode-button="delete-thursdays"][data-action-mode-active="true"] :global(.ant-btn.action-button),
-.actionButtonShell[data-action-mode-button="delete-semesters"][data-action-mode-active="true"] :global(.ant-btn.action-button) {
-	background: #e7bbbb;
-	border-color: #cc9696;
-	color: #421717;
-}
-
-:global(html[data-theme="dark"]) .actionButtonShell[data-action-mode-button="delete-users"][data-action-mode-active="true"] :global(.ant-btn.action-button),
-:global(html[data-theme="dark"]) .actionButtonShell[data-action-mode-button="delete-thursdays"][data-action-mode-active="true"] :global(.ant-btn.action-button),
-:global(html[data-theme="dark"]) .actionButtonShell[data-action-mode-button="delete-semesters"][data-action-mode-active="true"] :global(.ant-btn.action-button) {
-	background: #633e3e;
-	border-color: #925f5f;
-	color: #ffffff;
-}
-
-.actionButtonContent {
-	position: relative;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 100%;
-	min-width: 0;
-}
-
-.actionButtonIcon {
-	position: absolute;
-	left: 0;
-	width: var(--svg-size-sm);
-	height: var(--svg-size-sm);
-	opacity: 0;
-	background: currentColor;
-	mask-position: center;
-	mask-repeat: no-repeat;
-	mask-size: contain;
-	-webkit-mask-position: center;
-	-webkit-mask-repeat: no-repeat;
-	-webkit-mask-size: contain;
-}
-
-.actionButtonShell[data-action-mode-active="true"] .actionButtonIcon {
-	opacity: 1;
-}
-
-.editIcon {
-	mask-image: url("../../theme/assets/edit/edit.svg");
-	-webkit-mask-image: url("../../theme/assets/edit/edit.svg");
-}
-
-.deleteIcon {
-	mask-image: url("../../theme/assets/delete/delete.svg");
-	-webkit-mask-image: url("../../theme/assets/delete/delete.svg");
-}
-
-.actionButtonText {
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-@media (max-width: 768px) {
-	:global([data-mobile-content-bar]) .actionButtonShell[data-action-mode-active="true"] .actionButtonContent {
-		gap: var(--gap-sm);
-		justify-content: flex-start;
-	}
-
-	:global([data-mobile-content-bar]) .actionButtonShell[data-action-mode-active="true"] .actionButtonIcon {
-		position: static;
-		flex: 0 0 auto;
-		opacity: 1;
+@media print {
+	.backdrop {
+		display: none !important;
 	}
 }
 
@@ -120,7 +29,36 @@
 .surface[data-action-mode="delete-semesters"] :global([data-action-mode-target="semester-card"]),
 .surface[data-action-mode="edit-grades"] :global([data-action-mode-target="grade-cell"]) {
 	position: relative;
-	z-index: 35;
+	z-index: 270;
+	/* Cover the scrim even when a target has a translucent hover or inline open-state background. */
+	background-color: var(--action-target-bg, hsl(from var(--page-bg) h s l / 1)) !important;
+}
+
+/* Paint above nested surfaces so every action target gets the same tint. */
+.surface[data-action-mode="edit-users"] :global([data-action-mode-target="user-card"])::after,
+.surface[data-action-mode="delete-users"] :global([data-action-mode-target="user-card"])::after,
+.surface[data-action-mode="edit-thursdays"] :global([data-action-mode-target="thursday-card"])::after,
+.surface[data-action-mode="delete-thursdays"] :global([data-action-mode-target="thursday-card"])::after,
+.surface[data-action-mode="edit-semesters"] :global([data-action-mode-target="semester-card"])::after,
+.surface[data-action-mode="delete-semesters"] :global([data-action-mode-target="semester-card"])::after,
+.surface[data-action-mode="edit-grades"] :global([data-action-mode-target="grade-cell"])::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	pointer-events: none;
+	border-radius: 0;
+	background: transparent;
+}
+
+:global(html[data-theme="dark"]) .surface[data-action-mode="edit-users"] :global([data-action-mode-target="user-card"])::after,
+:global(html[data-theme="dark"]) .surface[data-action-mode="delete-users"] :global([data-action-mode-target="user-card"])::after,
+:global(html[data-theme="dark"]) .surface[data-action-mode="edit-thursdays"] :global([data-action-mode-target="thursday-card"])::after,
+:global(html[data-theme="dark"]) .surface[data-action-mode="delete-thursdays"] :global([data-action-mode-target="thursday-card"])::after,
+:global(html[data-theme="dark"]) .surface[data-action-mode="edit-semesters"] :global([data-action-mode-target="semester-card"])::after,
+:global(html[data-theme="dark"]) .surface[data-action-mode="delete-semesters"] :global([data-action-mode-target="semester-card"])::after,
+:global(html[data-theme="dark"]) .surface[data-action-mode="edit-grades"] :global([data-action-mode-target="grade-cell"])::after {
+	background: rgba(255, 255, 255, 0.08);
 }
 
 .surface[data-action-mode="edit-thursdays"] :global([data-action-mode-target="thursday-card"]),
@@ -141,23 +79,107 @@
 }
 
 .surface[data-action-mode="delete-users"] :global([data-user-action-overlay]) {
-	--user-card-action-icon: url("../../theme/assets/delete/delete.svg");
+	--user-card-action-icon: url("../../../theme/assets/delete/delete.svg");
 }
 
 .surface[data-action-mode="edit-users"] :global([data-user-action-overlay]) {
-	--user-card-action-icon: url("../../theme/assets/edit/edit.svg");
+	--user-card-action-icon: url("../../../theme/assets/edit/edit.svg");
 }
 
 .surface[data-action-mode="edit-semesters"] :global([data-semester-action-overlay]) {
-	--semester-card-action-icon: url("../../theme/assets/edit/edit.svg");
+	--semester-card-action-icon: url("../../../theme/assets/edit/edit.svg");
+}
+
+.surface[data-action-mode="edit-thursdays"] :global([data-thursday-action-overlay]) {
+	--thursday-card-action-icon: url("../../../theme/assets/edit/edit.svg");
 }
 
 .surface[data-action-mode="delete-thursdays"] :global([data-thursday-action-overlay]) {
-	--thursday-card-action-icon: url("../../theme/assets/delete/delete.svg");
+	--thursday-card-action-icon: url("../../../theme/assets/delete/delete.svg");
 }
 
 .surface[data-action-mode="delete-semesters"] :global([data-semester-action-overlay]) {
-	--semester-card-action-icon: url("../../theme/assets/delete/delete.svg");
+	--semester-card-action-icon: url("../../../theme/assets/delete/delete.svg");
+}
+
+.surface[data-action-mode="edit-users"] :global([data-user-action-overlay] > span),
+.surface[data-action-mode="delete-users"] :global([data-user-action-overlay] > span),
+.surface[data-action-mode="edit-thursdays"] :global([data-thursday-action-overlay] > span),
+.surface[data-action-mode="delete-thursdays"] :global([data-thursday-action-overlay] > span),
+.surface[data-action-mode="edit-semesters"] :global([data-semester-action-overlay] > span),
+.surface[data-action-mode="delete-semesters"] :global([data-semester-action-overlay] > span),
+.surface[data-action-mode="edit-grades"] :global([data-grade-action-overlay] > span) {
+	position: relative;
+	isolation: isolate;
+	background: transparent !important;
+	mask-image: none !important;
+	-webkit-mask-image: none !important;
+}
+
+.surface[data-action-mode="edit-users"] :global([data-user-action-overlay] > span)::before,
+.surface[data-action-mode="delete-users"] :global([data-user-action-overlay] > span)::before,
+.surface[data-action-mode="edit-thursdays"] :global([data-thursday-action-overlay] > span)::before,
+.surface[data-action-mode="delete-thursdays"] :global([data-thursday-action-overlay] > span)::before,
+.surface[data-action-mode="edit-semesters"] :global([data-semester-action-overlay] > span)::before,
+.surface[data-action-mode="delete-semesters"] :global([data-semester-action-overlay] > span)::before,
+.surface[data-action-mode="edit-grades"] :global([data-grade-action-overlay] > span)::before {
+	content: "";
+	position: absolute;
+	inset: -0.65rem;
+	z-index: 0;
+	border-radius: 9999px;
+	background: var(--action-mode-icon-bg);
+	filter: var(--action-mode-icon-ds);
+	opacity: 1;
+}
+
+.surface[data-action-mode="edit-users"] :global([data-user-action-overlay] > span)::after,
+.surface[data-action-mode="delete-users"] :global([data-user-action-overlay] > span)::after,
+.surface[data-action-mode="edit-thursdays"] :global([data-thursday-action-overlay] > span)::after,
+.surface[data-action-mode="delete-thursdays"] :global([data-thursday-action-overlay] > span)::after,
+.surface[data-action-mode="edit-semesters"] :global([data-semester-action-overlay] > span)::after,
+.surface[data-action-mode="delete-semesters"] :global([data-semester-action-overlay] > span)::after,
+.surface[data-action-mode="edit-grades"] :global([data-grade-action-overlay] > span)::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	background: currentColor;
+	mask-position: center;
+	mask-repeat: no-repeat;
+	mask-size: contain;
+	-webkit-mask-position: center;
+	-webkit-mask-repeat: no-repeat;
+	-webkit-mask-size: contain;
+}
+
+.surface[data-action-mode="edit-users"] :global([data-user-action-overlay] > span)::after,
+.surface[data-action-mode="delete-users"] :global([data-user-action-overlay] > span)::after {
+	mask-image: var(--user-card-action-icon);
+	-webkit-mask-image: var(--user-card-action-icon);
+}
+
+.surface[data-action-mode="delete-users"] :global([data-user-action-overlay] > span)::after,
+.surface[data-action-mode="delete-thursdays"] :global([data-thursday-action-overlay] > span)::after,
+.surface[data-action-mode="delete-semesters"] :global([data-semester-action-overlay] > span)::after {
+	background: var(--action-delete-text);
+}
+
+.surface[data-action-mode="edit-thursdays"] :global([data-thursday-action-overlay] > span)::after,
+.surface[data-action-mode="delete-thursdays"] :global([data-thursday-action-overlay] > span)::after {
+	mask-image: var(--thursday-card-action-icon);
+	-webkit-mask-image: var(--thursday-card-action-icon);
+}
+
+.surface[data-action-mode="edit-semesters"] :global([data-semester-action-overlay] > span)::after,
+.surface[data-action-mode="delete-semesters"] :global([data-semester-action-overlay] > span)::after {
+	mask-image: var(--semester-card-action-icon);
+	-webkit-mask-image: var(--semester-card-action-icon);
+}
+
+.surface[data-action-mode="edit-grades"] :global([data-grade-action-overlay] > span)::after {
+	mask-image: url("../../../theme/assets/edit/edit.svg");
+	-webkit-mask-image: url("../../../theme/assets/edit/edit.svg");
 }
 
 .surface[data-action-mode="edit-users"] :global([data-action-mode-target="user-card"]:hover [data-user-action-overlay] > span),

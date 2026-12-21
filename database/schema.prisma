@@ -47,6 +47,15 @@ model Presentation {
   presenters    User[]
   production_id String?
   production    Production? @relation(fields: [production_id], references: [id], onDelete: Cascade)
+  tags String[] @default([])
+}
+
+// Hides suggestions without changing tags already assigned to items.
+model HiddenTagSuggestion {
+  kind String
+  tag  String
+
+  @@id([kind, tag])
 }
 
 // Production model representing a collection of presentations
@@ -54,6 +63,7 @@ model Production {
   id            String         @id @default(cuid())
   name          String
   location      String
+  tags          String[]       @default([])
   producers     User[]
   presentations Presentation[]
   thursday_id   String

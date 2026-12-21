@@ -1,0 +1,12 @@
+@media (max-width: 768px) {
+	.scrollArea {
+		padding-top: var(--page-content-padding-inline);
+		padding-inline: var(--page-content-padding-inline);
+	}
+}
+
+@media print {
+	.scrollArea {
+		padding-top: 0;
+	}
+}

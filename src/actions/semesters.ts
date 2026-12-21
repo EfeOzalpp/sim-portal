@@ -1,27 +1,44 @@
 "use server";
 
+// React & Next.js
 import { revalidatePath, unstable_noStore as noStore } from "next/cache";
 
-import { prisma } from "@/database";
-
+// Actions
 import { ensureAdmin } from "@/actions/auth";
 import {
 	generateSemesterThursdays,
 	getAllSemesters as getAllSemestersUtil,
+	getSemesterOptions as getSemesterOptionsUtil,
 	getDateKey,
 	getDefaultProductionsForThursday,
 	getSemesterThursdayName,
 	isEmptyOrPlaceholderThursday,
 	getMidSemesterTimestamp,
+	isUniqueConstraintError,
 	action,
 } from "@/actions/utilities";
-import { SemesterSchema, SemesterInput, FilterSchema } from "@/components/forms/schemas";
+import { SemesterSchema, SemesterInput, FilterSchema } from "@/actions/schemas";
 
-const gradeValues = new Set(["P", "NC", "INC", "W"]);
+// Helpers
+import { prisma } from "@/database";
+import { isAllSemestersValue } from "@/constants/filters";
+import { ROLES } from "@/constants/roles";
+import { GradeValue } from "@prisma/client";
+import type { SearchParamsLike } from "@/components/domain/filters/semester-filter";
+
+const gradeValues = new Set<string>(Object.values(GradeValue));
+const isGradeValue = (grade: string): grade is GradeValue => gradeValues.has(grade);
 
 export async function getAllSemesters() {
 	return await action(async () => {
 		return await getAllSemestersUtil();
+	});
+}
+
+// {id, name} only - for pages that just need a semester picker, not the full nested thursdays/users payload.
+export async function getSemesterOptions() {
+	return await action(async () => {
+		return await getSemesterOptionsUtil();
 	});
 }
 
@@ -33,7 +50,7 @@ export async function getSemester(id: string) {
 				id: true,
 				name: true,
 				users: {
-					select: { id: true, name: true, image: true }
+					select: { id: true, name: true, image: true, role: true }
 				},
 				thursdays: {
 					orderBy: { date: "asc" },
@@ -49,7 +66,7 @@ export async function getSemester(id: string) {
 export async function getSemesterFromName(name?: string) {
 	return await action(async () => {
 		let semesterName = name;
-		if (semesterName === "All") {
+		if (isAllSemestersValue(semesterName)) {
 			semesterName = "";
 		}
 
@@ -97,14 +114,25 @@ export async function getSemesterFromName(name?: string) {
 	});
 }
 
-export async function getIndividualSemesterData(semesterId: string, rawFilters: any = {}) {
+export async function getIndividualSemesterData(
+	semesterId: string,
+	rawFilters: SearchParamsLike = {},
+	// Decoupled from semesterId: semesterId picks who's on the roster (people
+	// enrolled in that semester), this picks which semester's productions,
+	// presentations, and grades are shown for those people. Defaults to
+	// semesterId so callers that don't pass it get the old, coupled
+	// behavior unchanged.
+	workSemesterId: string = semesterId,
+) {
 	return await action(async () => {
+		await ensureAdmin();
 		noStore();
 
 		const validation = FilterSchema.safeParse(rawFilters);
 		const filters = validation.success ? validation.data : {};
 		const userSearch = Array.isArray(filters.user) ? filters.user[0] : (filters.user || "");
-		const isAllSemesters = semesterId === "All";
+		const isAllSemesters = isAllSemestersValue(semesterId);
+		const isAllWorkSemesters = isAllSemestersValue(workSemesterId);
 
 		const semester = isAllSemesters
 			? null
@@ -113,30 +141,6 @@ export async function getIndividualSemesterData(semesterId: string, rawFilters: 
 				select: {
 					id: true,
 					name: true,
-					thursdays: {
-						orderBy: { date: "asc" },
-						select: {
-							id: true,
-							date: true,
-							name: true,
-							productions: {
-								select: {
-									id: true,
-									name: true,
-									location: true,
-									presentations: {
-										select: { 
-											id: true,
-											name: true,
-											presenters: {
-												select: { id: true, name: true, image: true, role: true }
-											}
-										},
-									},
-								},
-							},
-						},
-					},
 					users: {
 						select: { id: true, name: true }
 					},
@@ -147,11 +151,25 @@ export async function getIndividualSemesterData(semesterId: string, rawFilters: 
 			return { semester: null, users: [] };
 		}
 
-		const midTimestamp = semester ? getMidSemesterTimestamp(semester.thursdays) : null;
-		const scopedProductionWhere = isAllSemesters
+		// Only needed for Pre-Mid/Post-Mid splitting below, so it's its own
+		// light query rather than piggybacking on the roster semester lookup
+		// above - the two can be different semesters entirely.
+		const workThursdays = isAllWorkSemesters
+			? []
+			: await prisma.thursday.findMany({
+				where: { semester_id: workSemesterId },
+				select: { date: true },
+			});
+		const midTimestamp = isAllWorkSemesters ? null : getMidSemesterTimestamp(workThursdays);
+
+		// Used only to narrow the People search ("does this person have a
+		// production/presentation matching the search text") - scoped to the
+		// roster semester, since search is a people-filtering concern, not
+		// the decoupled productions/presentations/grades one.
+		const rosterProductionWhere = isAllSemesters
 			? {}
 			: { thursday: { semester_id: semesterId } };
-		const scopedPresentationWhere = isAllSemesters
+		const rosterPresentationWhere = isAllSemesters
 			? {}
 			: { production: { thursday: { semester_id: semesterId } } };
 		const userSearchWhere = userSearch
@@ -161,7 +179,7 @@ export async function getIndividualSemesterData(semesterId: string, rawFilters: 
 					{
 						productions: {
 							some: {
-								...scopedProductionWhere,
+								...rosterProductionWhere,
 								name: { contains: userSearch, mode: "insensitive" as const },
 							},
 						},
@@ -169,7 +187,7 @@ export async function getIndividualSemesterData(semesterId: string, rawFilters: 
 					{
 						presentations: {
 							some: {
-								...scopedPresentationWhere,
+								...rosterPresentationWhere,
 								name: { contains: userSearch, mode: "insensitive" as const },
 							},
 						},
@@ -178,31 +196,42 @@ export async function getIndividualSemesterData(semesterId: string, rawFilters: 
 			}
 			: {};
 
+		// What actually gets shown for each person - scoped to the
+		// independently-selected work semester.
+		const workProductionWhere = isAllWorkSemesters
+			? {}
+			: { thursday: { semester_id: workSemesterId } };
+		const workPresentationWhere = isAllWorkSemesters
+			? {}
+			: { production: { thursday: { semester_id: workSemesterId } } };
+
 		const users = await prisma.user.findMany({
 			where: {
 				...(isAllSemesters ? {} : { semesters: { some: { id: semesterId } } }),
 				...userSearchWhere,
-				role: { not: "STAFF" },
+				role: ROLES.student,
 			},
 			orderBy: { name: "asc" },
 			select: {
 				id: true,
 				name: true,
+				image: true,
+				email: true,
 				semesters: {
 					orderBy: { name: "asc" },
 					select: { id: true, name: true },
 				},
 				semesterGrades: {
-					where: isAllSemesters ? {} : { semesterId },
+					where: isAllWorkSemesters ? {} : { semesterId: workSemesterId },
 					select: { semesterId: true, grade: true },
 				},
-				productions: { 
-					where: scopedProductionWhere,
-					include: { thursday: { select: { id: true, date: true } } } 
+				productions: {
+					where: workProductionWhere,
+					include: { thursday: { select: { id: true, date: true, semester: { select: { name: true } } } } }
 				},
-				presentations: { 
-					where: scopedPresentationWhere,
-					include: { production: { include: { thursday: { select: { id: true, date: true } } } } } 
+				presentations: {
+					where: workPresentationWhere,
+					include: { production: { include: { thursday: { select: { id: true, date: true, semester: { select: { name: true } } } } } } }
 				},
 			},
 		});
@@ -224,6 +253,8 @@ export async function getIndividualSemesterData(semesterId: string, rawFilters: 
 			return {
 				id: user.id,
 				name: user.name,
+				image: user.image,
+				email: user.email,
 				semesters: user.semesters.map((semester) => ({
 					...semester,
 					grade: gradesBySemester.get(semester.id) || null,
@@ -284,7 +315,7 @@ export async function updateUserSemesterGrades(data: {
 			}
 
 			for (const [semesterId, grade] of gradeEntries) {
-				if (grade == null) {
+				if (grade == null || !isGradeValue(grade)) {
 					continue;
 				}
 
@@ -298,10 +329,10 @@ export async function updateUserSemesterGrades(data: {
 					create: {
 						userId: data.userId,
 						semesterId,
-						grade: grade as any,
+						grade,
 					},
 					update: {
-						grade: grade as any,
+						grade,
 					},
 				});
 			}
@@ -357,8 +388,8 @@ export async function addSemester(data: SemesterInput & { dates: string[], users
 			revalidatePath("/semester");
 			revalidatePath("/individual");
 			return semester;
-		} catch (error: any) {
-			if (error.code === "P2002") {
+		} catch (error) {
+			if (isUniqueConstraintError(error)) {
 				throw new Error("A semester with this name already exists.");
 			}
 			throw error;
@@ -366,7 +397,7 @@ export async function addSemester(data: SemesterInput & { dates: string[], users
 	});
 }
 
-export async function editSemester(data: { id: string, name: string, users: string[], dates?: [string, string] }) {
+export async function editSemester(data: { id: string, name: string, users: string[], dates?: string[] }) {
 	return await action(async () => {
 		await ensureAdmin();
 
@@ -412,15 +443,22 @@ export async function editSemester(data: { id: string, name: string, users: stri
 					orphanByDate.set(getDateKey(thursday.date), thursday);
 				}
 
-				const emptyOutOfRangeThursdays: any[] = [];
+				// Out-of-range Thursdays get reused (date/name reassigned to a new
+				// slot) rather than left behind, whether or not they already
+				// have real productions/presentations - those stay attached to
+				// the Thursday's id and just come along for the move. Order
+				// matches their original date order, so week N's content lands
+				// on the new range's week N.
+				const outOfRangeThursdays: typeof existingThursdays = [];
 				for (const thursday of existingThursdays) {
 					const dateKey = getDateKey(thursday.date);
-					if (!desiredDateStrings.includes(dateKey) && (await isEmptyOrPlaceholderThursday(thursday))) {
-						emptyOutOfRangeThursdays.push(thursday);
+					if (!desiredDateStrings.includes(dateKey)) {
+						outOfRangeThursdays.push(thursday);
 					}
 				}
 
-				const reusableThursdays = [...emptyOutOfRangeThursdays];
+				const reusableThursdays = [...outOfRangeThursdays];
+				const reusedIds = new Set<string>();
 
 				for (let index = 0; index < desiredDates.length; index++) {
 					const desiredDate = desiredDates[index];
@@ -448,13 +486,14 @@ export async function editSemester(data: { id: string, name: string, users: stri
 							},
 						});
 					} else if (reusableThursdays.length > 0) {
-						const reusable = reusableThursdays.shift();
+						const reusable = reusableThursdays.shift()!;
+						reusedIds.add(reusable.id);
 						await tx.thursday.update({
 							where: { id: reusable.id },
 							data: {
 								date: desiredDate,
 								name: desiredName,
-								...(defaultProductions ? { productions: defaultProductions } : {}),
+								...(defaultProductions && (reusable.productions?.length ?? 0) === 0 ? { productions: defaultProductions } : {}),
 							},
 						});
 					} else {
@@ -469,10 +508,11 @@ export async function editSemester(data: { id: string, name: string, users: stri
 					}
 				}
 
-				// Handle cleanup of out-of-range thursdays
-				for (const thursday of existingThursdays) {
-					const dateKey = getDateKey(thursday.date);
-					if (!desiredDateStrings.includes(dateKey)) {
+				// Cleanup only catches out-of-range Thursdays that weren't
+				// reused above - leftovers from the new range being shorter
+				// than the old one.
+				for (const thursday of outOfRangeThursdays) {
+					if (!reusedIds.has(thursday.id)) {
 						if (await isEmptyOrPlaceholderThursday(thursday)) {
 							await tx.thursday.delete({ where: { id: thursday.id } });
 						} else {

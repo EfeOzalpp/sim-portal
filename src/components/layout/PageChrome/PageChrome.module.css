@@ -1,0 +1,96 @@
+.desktopTitle {
+	margin: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.mobileTitle {
+	margin: 0;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--page-title-hash-color, var(--app-title));
+}
+
+.statusButton {
+	display: inline-grid;
+	grid-template-columns: minmax(0, 1fr) 1.25rem;
+	align-items: center;
+	gap: 0.375rem;
+	width: fit-content;
+	max-width: 100%;
+	min-width: 0;
+}
+
+.statusText {
+	display: block;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+	.statusButton {
+		--button-ring: transparent;
+		--button-ring-hover: transparent;
+	}
+}
+
+.viewControls {
+	display: flex;
+	align-items: center;
+	gap: var(--page-bar-icon-gap);
+}
+
+.desktopScope {
+	display: flex;
+	height: 2.5rem;
+	min-width: 0;
+}
+
+.desktopScope :global(.select-trigger) {
+	border-radius: 0.375rem;
+}
+
+.desktopSearch {
+	width: 11rem;
+	height: 2.5rem;
+	min-width: 0;
+}
+
+.desktopSearch :global(.input-affix-wrapper) {
+	height: 100%;
+}
+
+.mobileSearchPanel {
+	height: 2.5rem;
+	min-width: 0;
+	background: var(--app-bg);
+}
+
+.mobileSearchPanel :global(.input-affix-wrapper) {
+	height: 100%;
+}
+
+.compactActions {
+	--page-icon-text: var(--page-bar-icon);
+	--page-icon-text-active: var(--page-bar-icon-text-active);
+	--page-icon-bg-active: var(--page-bar-icon-bg-active);
+	--page-icon-bg-hover: var(--page-bar-icon-bg-hover);
+	--button-icon-size: 1.25rem;
+}
+
+@media (min-width: 769px) {
+	.compactActions {
+		--page-button-bg: var(--page-bar-floating-button-bg, var(--page-bg));
+		--page-button-bg-hover: var(--page-bar-floating-button-bg-hover, var(--page-bg));
+		--page-icon-bg: var(--button-overlay-bg, var(--page-button-bg-active));
+		--page-icon-bg-hover: var(--button-overlay-bg-hover, var(--page-button-bg-active));
+		--button-danger-icon-text: var(--button-delete-overlay-text);
+		--page-icon-shadow: var(--button-overlay-shadow, none);
+	}
+}
+

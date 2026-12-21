@@ -1,13 +1,19 @@
 "use server";
 
+// React & Next.js
 import { revalidatePath, unstable_noStore as noStore } from "next/cache";
 
-import { prisma } from "@/database";
-
+// Actions
 import { ensureAdmin } from "@/actions/auth";
 import { getAllSemesters as getAllSemestersUtil, action } from "@/actions/utilities";
-import { ThursdaySchema, ThursdayInput, ProductionInput, PresentationInput, FilterSchema } from "@/components/forms/schemas";
+import { ThursdaySchema, ThursdayInput, ThursdayWithProductionsInput, ProductionSchema, ProductionInput, PresentationInput, FilterSchema } from "@/actions/schemas";
+
+// Helpers
+import { prisma } from "@/database";
+import { isAllSemestersValue } from "@/constants/filters";
+import { getSelectedSemesterId } from "@/components/domain/filters/semester-filter";
 import { Prisma } from "@prisma/client";
+import { z } from "zod";
 
 export async function getAllSemesters() {
 	return await getAllSemestersUtil();
@@ -28,6 +34,7 @@ export async function getThursday(id: string) {
 						id: true,
 						name: true,
 						location: true,
+						tags: true,
 						thursday_id: true,
 						producers: { select: { id: true, name: true, image: true, role: true } },
 						presentations: {
@@ -36,6 +43,7 @@ export async function getThursday(id: string) {
 								name: true,
 								about: true,
 								production_id: true,
+								tags: true,
 								presenters: { select: { id: true, name: true, image: true, role: true } }
 							}
 						}
@@ -81,6 +89,70 @@ export async function getAdjacentThursdays(id: string) {
 	});
 }
 
+export async function getProductionTagSuggestions() {
+	return await action(async () => {
+		noStore();
+
+		const productions = await prisma.production.findMany({ select: { tags: true } });
+		const hidden = await prisma.hiddenTagSuggestion.findMany({ where: { kind: "production" }, select: { tag: true } });
+		const hiddenTags = new Set(hidden.map(({ tag }) => tag));
+		const tags = new Set<string>();
+		for (const production of productions) {
+			for (const tag of production.tags) {
+				const normalized = tag.trim();
+				if (normalized && !hiddenTags.has(normalized)) tags.add(normalized);
+			}
+		}
+		return Array.from(tags).sort((a, b) => a.localeCompare(b));
+	});
+}
+
+export async function getPresentationTagSuggestions() {
+	return await action(async () => {
+		noStore();
+
+		const presentations = await prisma.presentation.findMany({
+			select: { tags: true },
+		});
+		const hidden = await prisma.hiddenTagSuggestion.findMany({ where: { kind: "presentation" }, select: { tag: true } });
+		const hiddenTags = new Set(hidden.map(({ tag }) => tag));
+		const tags = new Set<string>();
+
+		for (const presentation of presentations) {
+			for (const tag of presentation.tags) {
+				const normalized = tag.trim();
+				if (normalized && !hiddenTags.has(normalized)) tags.add(normalized);
+			}
+		}
+
+		return Array.from(tags).sort((a, b) => a.localeCompare(b));
+	});
+}
+
+export async function hideTagSuggestion(kind: TagSuggestionKind, tag: string) {
+	return await action(async () => {
+		await ensureAdmin();
+		const input = z.object({ kind: z.enum(["production", "presentation"]), tag: z.string().trim().min(1) }).parse({ kind, tag });
+		await prisma.hiddenTagSuggestion.upsert({
+			where: { kind_tag: input },
+			create: input,
+			update: {},
+		});
+	});
+}
+
+type TagSuggestionKind = "production" | "presentation";
+
+function addedTags(next: string[] | undefined, previous: string[] = []) {
+	const existing = new Set(previous.map((tag) => tag.trim()));
+	return (next || []).map((tag) => tag.trim()).filter((tag) => tag && !existing.has(tag));
+}
+
+async function unhideTagSuggestions(tx: Prisma.TransactionClient, kind: TagSuggestionKind, tags: string[]) {
+	if (tags.length === 0) return;
+	await tx.hiddenTagSuggestion.deleteMany({ where: { kind, tag: { in: Array.from(new Set(tags)) } } });
+}
+
 export async function getFilteredThursdays(rawFilters: { semester?: string | string[]; semesterId?: string | string[]; thursdays?: string | string[] }) {
 	return await action(async () => {
 		noStore();
@@ -96,16 +168,23 @@ export async function getFilteredThursdays(rawFilters: { semester?: string | str
 
 		let semesterQuery: Prisma.ThursdayWhereInput = {};
 
-		if (filters.semesterId && filters.semesterId !== "All") {
+		if (filters.semesterId && !isAllSemestersValue(filters.semesterId)) {
 			semesterQuery = { semester: { id: filters.semesterId } };
-		} else if (filters.semester && filters.semester !== "All") {
+		} else if (filters.semester && !isAllSemestersValue(filters.semester)) {
 			// Fallback for legacy name-based filtering
 			semesterQuery = { semester: { name: { contains: filters.semester } } };
 		} else if (!filters.semesterId && !filters.semester) {
-			// Default to first semester if no filter provided
+			// No explicit filter in the URL yet - default to whatever the
+			// page's own filter Select shows as pre-selected (the semester
+			// matching today's date, falling back to the newest one), not just
+			// "the newest semester" outright. Those can differ - e.g. a future
+			// semester already exists but has no members yet - and blindly
+			// querying the newest one made a fresh page load show "no
+			// results" even though the visible filter looked normal.
 			const semesters = await getAllSemestersUtil();
-			if (semesters.length > 0) {
-				semesterQuery = { semester: { id: semesters[0].id } };
+			const defaultSemesterId = getSelectedSemesterId(rawFilters, semesters);
+			if (defaultSemesterId && !isAllSemestersValue(defaultSemesterId)) {
+				semesterQuery = { semester: { id: defaultSemesterId } };
 			}
 		}
 
@@ -133,6 +212,7 @@ export async function getFilteredThursdays(rawFilters: { semester?: string | str
 						id: true,
 						name: true,
 						location: true,
+						tags: true,
 						thursday_id: true,
 						producers: { select: { id: true, name: true, image: true, role: true } },
 						presentations: {
@@ -141,6 +221,7 @@ export async function getFilteredThursdays(rawFilters: { semester?: string | str
 								name: true,
 								about: true,
 								production_id: true,
+								tags: true,
 								presenters: { select: { id: true, name: true, image: true, role: true } }
 							}
 						}
@@ -177,7 +258,7 @@ export async function editThursday(data: ThursdayInput & { productions?: string[
 	});
 }
 
-export async function updateThursdayWithProductions(data: ThursdayInput & { semesterId?: string, productions: ProductionInput[] }) {
+export async function updateThursdayWithProductions(data: ThursdayWithProductionsInput) {
 	return await action(async () => {
 		await ensureAdmin();
 
@@ -186,6 +267,12 @@ export async function updateThursdayWithProductions(data: ThursdayInput & { seme
 			throw new Error(validation.error.issues[0].message);
 		}
 		const validatedFields = validation.data;
+
+		const productionsValidation = z.array(ProductionSchema).safeParse(data.productions);
+		if (!productionsValidation.success) {
+			throw new Error(productionsValidation.error.issues[0].message);
+		}
+		const validatedProductions = productionsValidation.data;
 
 		return await prisma.$transaction(async (tx) => {
 			await tx.thursday.update({
@@ -199,11 +286,15 @@ export async function updateThursdayWithProductions(data: ThursdayInput & { seme
 
 			const existingProductions = await tx.production.findMany({
 				where: { thursday_id: validatedFields.id! },
-				select: { id: true },
+				select: { id: true, tags: true, presentations: { select: { id: true, tags: true } } },
 			});
 			const existingProductionIds = existingProductions.map((p) => p.id);
+			const previousProductionTags = new Map(existingProductions.map((p) => [p.id, p.tags]));
+			const previousPresentationTags = new Map(existingProductions.flatMap((p) => p.presentations.map((pres) => [pres.id, pres.tags] as const)));
+			const addedProductionTags: string[] = [];
+			const addedPresentationTags: string[] = [];
 
-			const currentProductionIds = data.productions.map((p) => p.id).filter((id): id is string => !!id);
+			const currentProductionIds = validatedProductions.map((p) => p.id).filter((id): id is string => !!id);
 
 			// Delete productions no longer in the list
 			const productionsToDelete = existingProductionIds.filter((id) => !currentProductionIds.includes(id));
@@ -214,24 +305,34 @@ export async function updateThursdayWithProductions(data: ThursdayInput & { seme
 			}
 
 			// Handle new and existing productions
-			for (const p of data.productions) {
+			for (const p of validatedProductions) {
+				// id/thursday_id/producers/presentations all need relation-aware
+				// handling below - only the plain scalars (name, location, and any
+				// future field added to ProductionSchema) ride along via the spread.
+				const { id: _pId, thursday_id: _tId, producers, presentations, ...productionScalars } = p;
+				addedProductionTags.push(...addedTags(p.tags, p.id ? previousProductionTags.get(p.id) : undefined));
+				for (const pres of presentations || []) {
+					addedPresentationTags.push(...addedTags(pres.tags, pres.id ? previousPresentationTags.get(pres.id) : undefined));
+				}
+
 				if (!p.id) {
 					await tx.production.create({
 						data: {
-							name: p.name,
-							location: p.location,
+							...productionScalars,
 							thursday: { connect: { id: validatedFields.id! } },
 							producers: {
-								connect: (p.producers || []).map((id: string) => ({ id })),
+								connect: (producers || []).map((id: string) => ({ id })),
 							},
 							presentations: {
-								create: (p.presentations || []).map((pres) => ({
-									name: pres.name,
-									about: pres.about || "",
-									presenters: {
-										connect: (pres.presenters || []).map((id: string) => ({ id })),
-									},
-								})),
+								create: (presentations || []).map((pres) => {
+									const { id: _presId, production_id: _prodId, presenters, ...presentationScalars } = pres;
+									return {
+										...presentationScalars,
+										presenters: {
+											connect: (presenters || []).map((id: string) => ({ id })),
+										},
+									};
+								}),
 							},
 						},
 					});
@@ -239,44 +340,47 @@ export async function updateThursdayWithProductions(data: ThursdayInput & { seme
 					await tx.production.update({
 						where: { id: p.id },
 						data: {
-							name: p.name,
-							location: p.location,
-							producers: { set: (p.producers || []).map((id: string) => ({ id })) },
+							...productionScalars,
+							producers: { set: (producers || []).map((id: string) => ({ id })) },
 						}
 					});
-					
-					const currentPresentationIds = (p.presentations || []).map((pres) => pres.id).filter((id): id is string => !!id);
-					
+
+					const currentPresentationIds = (presentations || []).map((pres) => pres.id).filter((id): id is string => !!id);
+
 					// Delete presentations
 					await tx.presentation.deleteMany({
-						where: { 
+						where: {
 							production_id: p.id,
 							id: { notIn: currentPresentationIds }
 						}
 					});
-					
-					for (const pres of (p.presentations || [])) {
+
+					for (const pres of (presentations || [])) {
+						const { id: _presId, production_id: _prodId, presenters, ...presentationScalars } = pres;
+
 						if (!pres.id) {
 							await tx.presentation.create({
 								data: {
-									name: pres.name,
-									about: pres.about || "",
+									...presentationScalars,
 									production: { connect: { id: p.id } },
-									presenters: { connect: (pres.presenters || []).map((id: string) => ({ id })) }
+									presenters: { connect: (presenters || []).map((id: string) => ({ id })) }
 								}
 							});
 						} else {
 							await tx.presentation.update({
 								where: { id: pres.id },
 								data: {
-									name: pres.name,
-									presenters: { set: (pres.presenters || []).map((id: string) => ({ id })) }
+									...presentationScalars,
+									presenters: { set: (presenters || []).map((id: string) => ({ id })) }
 								}
 							});
 						}
 					}
 				}
 			}
+
+			await unhideTagSuggestions(tx, "production", addedProductionTags);
+			await unhideTagSuggestions(tx, "presentation", addedPresentationTags);
 
 			revalidatePath("/thursdays");
 			revalidatePath(`/thursdays/${validatedFields.id}`);
@@ -285,7 +389,7 @@ export async function updateThursdayWithProductions(data: ThursdayInput & { seme
 	});
 }
 
-export async function createThursdayWithProductions(data: ThursdayInput & { semesterId?: string, productions: ProductionInput[] }) {
+export async function createThursdayWithProductions(data: ThursdayWithProductionsInput) {
 	return await action(async () => {
 		await ensureAdmin();
 
@@ -295,10 +399,22 @@ export async function createThursdayWithProductions(data: ThursdayInput & { seme
 		}
 		const validatedFields = validation.data;
 
+		const productionsValidation = z.array(ProductionSchema).safeParse(data.productions);
+		if (!productionsValidation.success) {
+			throw new Error(productionsValidation.error.issues[0].message);
+		}
+		const validatedProductions = productionsValidation.data;
+
 		let semesterId = data.semesterId || validatedFields.semester_id;
 		if (!semesterId) {
+			// Prefer whichever semester actually matches today over
+			// semesters[0] (newest by code) - production keeps future
+			// semesters pre-created for planning ahead, and those would
+			// otherwise always outrank the real current one as "newest".
 			const semesters = await getAllSemestersUtil();
-			semesterId = semesters[0]?.id;
+			// No filter value passed in, so this can only resolve to a real
+			// semester id or null - never the "all semesters" sentinel.
+			semesterId = getSelectedSemesterId({}, semesters) ?? undefined;
 		}
 
 		return await prisma.$transaction(async (tx) => {
@@ -310,27 +426,33 @@ export async function createThursdayWithProductions(data: ThursdayInput & { seme
 				},
 			});
 
-			for (const p of data.productions) {
+			for (const p of validatedProductions) {
+				const { id: _pId, thursday_id: _tId, producers, presentations, ...productionScalars } = p;
+
 				await tx.production.create({
 					data: {
-						name: p.name,
-						location: p.location,
+						...productionScalars,
 						thursday: { connect: { id: thursday.id } },
 						producers: {
-							connect: (p.producers || []).map((id: string) => ({ id })),
+							connect: (producers || []).map((id: string) => ({ id })),
 						},
 						presentations: {
-							create: (p.presentations || []).map((pres) => ({
-								name: pres.name,
-								about: pres.about || "",
-								presenters: {
-									connect: (pres.presenters || []).map((id: string) => ({ id })),
-								},
-							})),
+							create: (presentations || []).map((pres) => {
+								const { id: _presId, production_id: _prodId, presenters, ...presentationScalars } = pres;
+								return {
+									...presentationScalars,
+									presenters: {
+										connect: (presenters || []).map((id: string) => ({ id })),
+									},
+								};
+							}),
 						},
 					},
 				});
 			}
+
+			await unhideTagSuggestions(tx, "production", validatedProductions.flatMap((p) => addedTags(p.tags)));
+			await unhideTagSuggestions(tx, "presentation", validatedProductions.flatMap((p) => (p.presentations || []).flatMap((pres) => addedTags(pres.tags))));
 
 			revalidatePath("/thursdays");
 			return thursday;
