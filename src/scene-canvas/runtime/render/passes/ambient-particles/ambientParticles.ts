@@ -164,15 +164,20 @@ export function drawAmbientParticles(args: {
   liveAvg: number;
   timeMs: number;
   compositeAlpha?: number;
+  // "behind": only snow marked `behind`, drawn before the ground. "front" (default): everything else.
+  pass?: "behind" | "front";
 }) {
-  const { p, spec, liveAvg, timeMs, compositeAlpha = 1 } = args;
+  const { p, spec, liveAvg, timeMs, compositeAlpha = 1, pass = "front" } = args;
   if (!spec || compositeAlpha <= 0) return;
 
   const timeSec = timeMs / 1000;
-  for (const layer of spec.layers) {
-    drawLayer({ p, layer, liveAvg, timeSec, compositeAlpha });
+  if (pass === "front") {
+    for (const layer of spec.layers) {
+      drawLayer({ p, layer, liveAvg, timeSec, compositeAlpha });
+    }
   }
   for (const snow of spec.snow ?? []) {
+    if (!!snow.behind !== (pass === "behind")) continue;
     drawSnowFall(p, snow, timeSec, compositeAlpha);
   }
 }

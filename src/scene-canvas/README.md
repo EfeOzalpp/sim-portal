@@ -70,8 +70,12 @@ over `topColor` and `nearColor`. A fill with only `color` stays solid.
 Each `forest` band accepts `snowColor` and `darkSnowColor` RGB overrides. These
 set the snow color after atmospheric depth tinting, so it can match nearby ground.
 At night, `darkSnowColor` falls back to `snowColor`, then to the default tree palette.
-The three mid-tree bands are authored in `scene-rules/placement-rules/effects/sim.ts`.
+The forest layers (far and mid-tree bands) are authored in `scene-rules/placement-rules/effects/sim.ts`;
+`placement-rules/sim.ts` picks which ones are drawn.
 Trunkless variations extend the lowest cap into a soft drift at ground level.
+
+A layer that only carries trees needs no `path`: its `line` places the trees and the bake grows to
+fit them, cropped only by the viewport. Give the layer a `path` only if it also needs a fill, `fade` or `blur`.
 
 ### Sky Veil
 

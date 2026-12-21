@@ -88,7 +88,8 @@ export interface GroundOpacityCycle {
 
 export interface LayerSpec {
   id: string;
-  path: readonly GroundPoint[];
+  // The layer's outline. Leave it out for a layer that only carries trees or animated effects.
+  path?: readonly GroundPoint[];
   // Remove this area from the baked surface and its shadows (e.g. keep a water channel clear).
   cutout?: readonly GroundPoint[];
   // Without a fill the layer paints no surface, only what it carries (e.g. a far forest).

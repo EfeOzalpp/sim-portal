@@ -4,7 +4,6 @@ export const FAR_FOREST_HAZE: LayerSpec = {
   id: "far-forest-haze",
   sortY: 0,
   order: -2.85,
-  path: [],
   haze: [{
     center: { x: 0.2, y: -6.6 },
     width: 0.9,
@@ -21,12 +20,6 @@ export const FAR_FOREST_LEFT: LayerSpec = {
   id: "far-forest-left",
   sortY: 0,
   order: -3.5,
-  path: [
-    { x: 0.0, y: -10 },
-    { x: 0.5, y: 2 },
-    { x: 0.5, y: 2 },
-    { x: 0.0, y: 10 },
-  ],
   forest: {
     line: {
       from: { x: -0.15, y: -5.7},
@@ -44,12 +37,6 @@ export const FAR_FOREST_LEFT_2: LayerSpec = {
   id: "far-forest-left-2",
   sortY: 0,
   order: -3.05,
-  path: [
-    { x: 0.0, y: -10 },
-    { x: 0.5, y: 2 },
-    { x: 0.5, y: 2 },
-    { x: 0.0, y: 10 },
-  ],
   forest: [
     {
       line: {
@@ -102,16 +89,10 @@ export const FAR_FOREST_RIGHT: LayerSpec = {
   id: "far-forest-right",
   sortY: 0,
   order: -3.5,
-  path: [
-    { x: 0.64, y: -10 },
-    { x: 1.15, y: -10 },
-    { x: 1.15, y: 2 },
-    { x: 0.64, y: 2 },
-  ],
   forest: {
     line: {
-      from: { x: 0.65, y: -6.25 },
-      to: { x: 1.15, y: -6.5 },
+      from: { x: 0.65, y: -5.7 },
+      to: { x: 1.15, y: -5.95 },
       stops: [{ k: 0, h: 0 }, { k: 0.55, h: 0.45 }, { k: 0.85, h: 0.2 }, { k: 1, h: 0.15 }],
     },
     count: 42,
@@ -125,16 +106,10 @@ export const FAR_FOREST_RIGHT_2: LayerSpec = {
   id: "far-forest-right-2",
   sortY: 0,
   order: -3.05,
-  path: [
-    { x: 0.64, y: -10 },
-    { x: 1.15, y: -10 },
-    { x: 1.15, y: 2 },
-    { x: 0.64, y: 2 },
-  ],
   forest: {
     line: {
-      from: { x: 0.67, y: -6.05 },
-      to: { x: 1.15, y: -6.1 },
+      from: { x: 0.67, y: -5.5 },
+      to: { x: 1.15, y: -5.55 },
       stops: [{ k: 0, h: 0 }, { k: 0.5, h: 0.32 }, { k: 0.85, h: 0.2 }, { k: 1, h: 0.15 }],
     },
     count: 28,
@@ -144,16 +119,46 @@ export const FAR_FOREST_RIGHT_2: LayerSpec = {
   },
 };
 
+// Mid-size trees along the right bank's top edge, in front of the far rows; the bank hides their bases.
+export const MID_FOREST_RIGHT: LayerSpec = {
+  id: "mid-forest-right",
+  sortY: 0,
+  order: -2.8,
+  forest: {
+    line: {
+      from: { x: 0.7, y: -6.1 },
+      to: { x: 1.2, y: 0.55 },
+    },
+    count: 10,
+    seed: 21,
+    size: 0.16,
+    depth: 8,
+    trees: "mid",
+  },
+};
+
+// Mid-size trees on the center ridge above the waterfall, tucked behind BACK_FAR_LEFT's top edge.
+export const MID_FOREST_CENTER: LayerSpec = {
+  id: "mid-forest-center",
+  sortY: 0,
+  order: -3.02,
+  forest: {
+    line: {
+      from: { x: 0.38, y: -6.65 },
+      to: { x: 0.53, y: -6.35 },
+    },
+    count: 6,
+    seed: 31,
+    size: 0.1,
+    depth: 8,
+    trees: "mid",
+  },
+};
+
 export const MID_FOREST_LEFT: LayerSpec = {
   id: "mid-forest-left",
   sortY: 0,
   order: 0,
-  path: [
-    { x: -0.15, y: -8 },
-    { x: 0.4, y: -8 },
-    { x: 0.4, y: 2 },
-    { x: -0.15, y: 2 },
-  ],
   forest: [
       {
       line: {
@@ -205,7 +210,6 @@ export const BLOWING_SNOW: LayerSpec = {
   id: "blowing-snow",
   sortY: 14,
   order: 10,
-  path: [],
   blowingSnow: [
     { from: { x: 0.94, y: 1.2}, to: { x: 0.7, y: 7 }, curve: { x: 0.98, y: 4 }, count: 32, size: [0.3, 6], alpha: 1, bursts: { every: [6, 32], duration: [1, 8] }, curveJitter: 1, spread: [0.012, 0.13],
       fromColor: { r: 200, g: 212, b: 236 }, darkFromColor: { r: 148, g: 168, b: 207 },
@@ -309,7 +313,6 @@ export const WATER_RIPPLES: LayerSpec = {
   id: "water-ripples",
   sortY: 0,
   order: -10,
-  path: [],
   rippleZones: [WATER_RIPPLE_ZONE],
 };
 
@@ -318,7 +321,6 @@ export const WATER_PUFFS: LayerSpec = {
   sortY: 0,
   // Above the far hills; the closer foreground layers can still cover the foam.
   order: 0.1,
-  path: [],
   puffs: [
     // Small spray around the middle left-bank bend; follows its wave's arrival.
     {

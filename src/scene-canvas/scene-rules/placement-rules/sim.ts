@@ -30,6 +30,10 @@ import {
 import {
   BLOWING_SNOW,
   FAR_FOREST_HAZE,
+  FAR_FOREST_RIGHT,
+  FAR_FOREST_RIGHT_2,
+  MID_FOREST_RIGHT,
+  MID_FOREST_CENTER,
   WATER_RIPPLES,
 } from './effects/sim';
 import { LONE_TREE_LEFT, LONE_TREE_RIGHT } from './trees/sim';
@@ -57,6 +61,10 @@ export const SIM_PLACEMENTS: ScenePlacementRules = {
     WATERFALL_2,
     // WATERFALL_3,
     MIDDLE_ISLAND,
+    FAR_FOREST_RIGHT,
+    FAR_FOREST_RIGHT_2,
+    MID_FOREST_RIGHT,
+    MID_FOREST_CENTER,
     BACK_FAR_RIGHT,
     BACK_FAR_RIGHT_SHORE,
     // BACK_FAR_RIGHT_SHORE_PATH,

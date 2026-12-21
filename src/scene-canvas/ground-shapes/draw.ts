@@ -11,7 +11,7 @@ import { applyFade, applyPathFade, blurTowardFades, screenLineFade, type ScreenF
 import { buildOutline, clamp01, horizonY, rowToY, traceOpenPath, untangle, type Bounds, type Outline } from "./shared/geometry";
 import { compositeOnto, offscreenContext } from "./shared/offscreen";
 import { SOFT_SPREAD, softenEdges } from "./shared/soft-edges";
-import { paintForest } from "./forest";
+import { forestBounds, paintForest } from "./forest";
 import { paintShadowTexture } from "./shadow-texture";
 import { raggedEdge } from "./ragged-edge";
 import { castContactShadow, paintOcclusion } from "./outer-shadows";
@@ -58,16 +58,13 @@ function resizing(width: number, height: number) {
   return now - lastResizeAt < RESIZE_SETTLE_MS;
 }
 
-const FOREST_MARGIN_K = 0.1;
-
-// Room around the outline for halos, cast shadows, blur and far trees, in CSS pixels.
+// Room around the outline for halos, cast shadows and blur, in CSS pixels. Trees size the bake separately.
 function bakeMargin(payload: GroundLayerPayload, canvasH: number) {
   const occReach = payload.occlusion?.reach ?? 0;
   const castReach = payload.castShadow?.reach ?? 0;
-  const forest = payload.forest?.length ? FOREST_MARGIN_K : 0;
   const dropReach = Math.max(0, ...payload.drops.map((d) => Math.max(d.reach, ...(d.profile ?? []).map((s) => s.reach)) + d.blur * 3));
   const soft = Math.max(0, ...payload.path.map((pt) => pt.soft ?? 0));
-  return (occReach * 2 + castReach * 3 + forest + dropReach) * canvasH + (payload.blur / 100) * canvasH * 3 + (soft / 100) * canvasH * (3 + SOFT_SPREAD) + 4;
+  return (occReach * 2 + castReach * 3 + dropReach) * canvasH + (payload.blur / 100) * canvasH * 3 + (soft / 100) * canvasH * (3 + SOFT_SPREAD) + 4;
 }
 
 // Ground layers are static: each renders once into a bitmap cropped to its visible area, and is only
@@ -113,7 +110,7 @@ function drawLayer(p: ShapeCanvas, payload: GroundLayerPayload, opts: ShapeDrawO
       target.drawImage(frame.canvas, frame.x, frame.y);
       target.restore();
     }
-  } else if (payload.path.length > 0) {
+  } else if (payload.path.length > 0 || payload.forest?.length) {
     let entry = baked.get(payload);
     const dark = style.darkMode === true;
     const stale = lastById.get(payload.id);
@@ -159,15 +156,26 @@ function bakeGroundLayer(p: ShapeCanvas, payload: GroundLayerPayload, opts: Shap
   const { rowOffsetY, rowHeights } = projection;
   if (!rowOffsetY?.length || !rowHeights?.length) return null;
   const y = (row: number) => rowToY(row, rowOffsetY, rowHeights);
-  if (!payload.path.length) return null;
-  const bounds = buildOutline(payload.path, y).bounds;
-  const margin = bakeMargin(payload, p.height);
+  const bounds = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
+  if (payload.path.length) {
+    const outline = buildOutline(payload.path, y).bounds;
+    const margin = bakeMargin(payload, p.height);
+    Object.assign(bounds, { left: outline.left - margin, right: outline.right + margin, top: outline.top - margin, bottom: outline.bottom + margin });
+  }
+  // Trees are not confined to the outline: grow the bake to wherever they reach. Only the viewport crops them.
+  for (const forest of payload.dropOnly ? [] : payload.forest ?? []) {
+    const reach = forestBounds(forest, y, p.height);
+    bounds.left = Math.min(bounds.left, reach.left);
+    bounds.right = Math.max(bounds.right, reach.right);
+    bounds.top = Math.min(bounds.top, reach.top);
+    bounds.bottom = Math.max(bounds.bottom, reach.bottom);
+  }
   const t = p.drawingContext.getTransform();
   const scale = t.a || 1;
-  const x0 = Math.max(0, Math.floor((Math.max(0, bounds.left - margin)) * scale + t.e));
-  const y0 = Math.max(0, Math.floor((Math.max(0, bounds.top - margin)) * scale + t.f));
-  const x1 = Math.ceil(Math.min(p.width, bounds.right + margin) * scale + t.e);
-  const y1 = Math.ceil(Math.min(p.height, bounds.bottom + margin) * scale + t.f);
+  const x0 = Math.max(0, Math.floor(Math.max(0, bounds.left) * scale + t.e));
+  const y0 = Math.max(0, Math.floor(Math.max(0, bounds.top) * scale + t.f));
+  const x1 = Math.ceil(Math.min(p.width, bounds.right) * scale + t.e);
+  const y1 = Math.ceil(Math.min(p.height, bounds.bottom) * scale + t.f);
   if (x1 <= x0 || y1 <= y0) return null;
 
   const canvas = reuse ?? document.createElement("canvas");
@@ -200,14 +208,18 @@ function renderGroundLayer(p: ShapeCanvas, payload: GroundLayerPayload, opts: Sh
   if (!rowOffsetY?.length || !rowHeights?.length) return;
 
   const target = p.drawingContext;
+  const y = (row: number) => rowToY(row, rowOffsetY, rowHeights);
+  if (!payload.path.length) {
+    // No outline: just the trees, nothing to fill, fade or blur.
+    if (!payload.dropOnly) for (const forest of payload.forest ?? []) paintForest(surfaceOver(target, p), forest, y, style.darkMode === true);
+    return;
+  }
   const offscreen = payload.fades.length > 0 || payload.blur > 0;
   const ctx = offscreen ? offscreenContext("layer", target) ?? target : target;
   const fill = style.darkMode ? payload.darkFill ?? payload.fill : payload.fill;
   const light = style.lightCtx;
   const horizon = horizonY(rowOffsetY, rowHeights);
-  const y = (row: number) => rowToY(row, rowOffsetY, rowHeights);
 
-  if (!payload.path.length) return;
   const groundOutline = buildOutline(payload.path, y);
   const b = groundOutline.bounds;
   const outline = new Path2D();

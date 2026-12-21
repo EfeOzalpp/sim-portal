@@ -379,7 +379,7 @@ export function createEngineTicker(deps: LoopDeps) {
     });
   }
 
-  function renderAmbientParticlesPass(frame: SceneFrameContext) {
+  function renderAmbientParticlesPass(frame: SceneFrameContext, pass: "behind" | "front" = "front") {
     if (!frame.sceneSurface.ready) return;
     drawAmbientParticles({
       p: surface.p,
@@ -387,6 +387,7 @@ export function createEngineTicker(deps: LoopDeps) {
       liveAvg: frame.liveAvgSignal,
       timeMs: surface.p.millis(),
       compositeAlpha: frame.sceneSurface.alpha,
+      pass,
     });
   }
 
@@ -526,6 +527,8 @@ export function createEngineTicker(deps: LoopDeps) {
     renderDebugPass(sceneFrame);
 
     renderLightingPass(shapeFrame);
+    // Distant snow falls behind the ground layers and trees.
+    renderAmbientParticlesPass(sceneFrame, "behind");
     renderItemPass(shapeFrame, groundItemsScratch);
     renderAmbientParticlesPass(sceneFrame);
   }

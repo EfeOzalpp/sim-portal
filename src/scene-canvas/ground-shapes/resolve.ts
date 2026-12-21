@@ -266,13 +266,14 @@ export function resolveGroundLayers(
   }
 
   return layers.flatMap((layer) => {
-    // A layer that only carries animated effects needs no outline.
-    const liveOnly =
-      layer.path.length === 0 &&
-      ((layer.rippleZones?.length ?? 0) > 0 || (layer.puffs?.length ?? 0) > 0 || (layer.blowingSnow?.length ?? 0) > 0 || (layer.haze?.length ?? 0) > 0);
-    if (layer.path.length < 3 && !liveOnly) return [];
+    // A layer that only carries trees or animated effects needs no outline.
+    const specPath = layer.path ?? [];
+    const outlineFree =
+      specPath.length === 0 &&
+      (layer.forest !== undefined || (layer.rippleZones?.length ?? 0) > 0 || (layer.puffs?.length ?? 0) > 0 || (layer.blowingSnow?.length ?? 0) > 0 || (layer.haze?.length ?? 0) > 0);
+    if (specPath.length < 3 && !outlineFree) return [];
 
-    const path = resolvePoints(layer.path, canvasW, h0);
+    const path = resolvePoints(specPath, canvasW, h0);
 
     const ridge = path.length > 0 ? path.reduce((top, pt) => (pt.row < top.row ? pt : top), path[0]) : { x: 0, row: h0 };
     // Depth is read from row height, and sky rows grow taller going up, so a ridge above the horizon would
@@ -311,7 +312,7 @@ export function resolveGroundLayers(
               shiftY: streak.follow.shiftY ?? 0,
             }
           : undefined,
-        outline: streak.outline ? resolveOutlineStreak(streak.outline, layer.path, canvasW, h0) : undefined,
+        outline: streak.outline ? resolveOutlineStreak(streak.outline, specPath, canvasW, h0) : undefined,
         width: Math.max(0, streak.width ?? 3),
         overlap: Math.max(0, streak.overlap ?? 0.3),
         blur: Math.max(0, streak.blur ?? 0.4),

@@ -39,7 +39,6 @@ scene-canvas/
 │   │   ├── grounding.ts
 │   │   ├── index.ts
 │   │   ├── jitter.ts
-│   │   ├── place.ts
 │   │   ├── README.md
 │   │   └── variants.ts
 │   ├── shared/
@@ -48,7 +47,8 @@ scene-canvas/
 │   │   ├── noise.ts
 │   │   ├── offscreen.ts
 │   │   ├── opacity-cycle.ts
-│   │   └── osc.ts
+│   │   ├── osc.ts
+│   │   └── soft-edges.ts
 │   ├── tree/
 │   │   ├── variants/
 │   │   │   ├── straight-2.ts
@@ -68,6 +68,7 @@ scene-canvas/
 │   ├── haze.ts
 │   ├── index.ts
 │   ├── outer-shadows.ts
+│   ├── outline-shadow.ts
 │   ├── puff-motion.ts
 │   ├── puffs.ts
 │   ├── ragged-edge.ts

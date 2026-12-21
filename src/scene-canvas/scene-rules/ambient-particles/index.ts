@@ -14,6 +14,23 @@ const simSnow = (color: string, farAlpha: number, nearAlpha: number): AmbientPar
   layers: [],
   snow: [
     {
+      // Distant flakes behind the hills and trees, only visible against the sky.
+      behind: true,
+      count: 160,
+      fallSec: [12, 20],
+      fallK: [0.4, 0.7],
+      sizePx: [0.4, 0.9],
+      grow: 1.3,
+      wind: 20,
+      sway: 15,
+      groups: 5,
+      gustSec: 13,
+      intensity: { min: 0.4, periodSec: 30 },
+      color,
+      alpha: farAlpha * 0.8,
+      seed: 53,
+    },
+    {
       count: 140,
       fallSec: [9, 15],
       fallK: [0.5, 1.05],

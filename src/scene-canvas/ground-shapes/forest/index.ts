@@ -2,6 +2,7 @@
 
 import { mixRgb, pick, seeded01, type RGB } from "../../modifiers/index";
 import type { ShapeCanvas } from "../../shapes/types";
+import type { Bounds } from "../shared/geometry";
 import type { ResolvedForest } from "../types";
 import { drawFarTree } from "./draw-tree";
 import { jitterTiers } from "./jitter";
@@ -34,7 +35,7 @@ function colorsAtDepth(depth: number, darkMode: boolean): FarTreeColors {
   };
 }
 
-// Placeholder: `count` trees spread along the line, to be replaced by the placed forest.
+// Spreads `count` trees along the line, each with a seeded variant, lean and spacing jitter.
 export function paintForest(p: ShapeCanvas, forest: ResolvedForest, y: (row: number) => number, darkMode = false) {
   const set = TREE_SETS[forest.trees];
   const palette = colorsAtDepth(forest.depth, darkMode);
@@ -68,6 +69,20 @@ export function paintForest(p: ShapeCanvas, forest: ResolvedForest, y: (row: num
   for (const tree of trees) {
     drawFarTree(p, tree.tiers, colors, tree.at.x, tree.at.y, tree.size, tree.lean, tree.trunk, forest.trees === "mid", tree.bark, tree.base, tree.soft, tree.buriedCanopy);
   }
+}
+
+// Everything the forest can paint (tallest variant, lean, grounding shadows), in CSS pixels, so the
+// layer's bake covers every tree wherever its line runs.
+export function forestBounds(forest: ResolvedForest, y: (row: number) => number, canvasH: number): Bounds {
+  const size = (forest.size ?? TREE_SETS[forest.trees].size) * canvasH;
+  const xs = forest.line.map((pt) => pt.x);
+  const ys = forest.line.map((pt) => y(pt.row));
+  return {
+    left: Math.min(...xs) - size,
+    right: Math.max(...xs) + size,
+    top: Math.min(...ys) - size * 2,
+    bottom: Math.max(...ys) + size * 0.5,
+  };
 }
 
 // The point at fraction `t` of the polyline's on-screen length.

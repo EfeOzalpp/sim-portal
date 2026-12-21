@@ -27,6 +27,8 @@ export interface AmbientParticleLayerSpec {
 export interface SnowFallSpec {
   // "dot" (default) or "crystal": six-fold stars and hexagon plates that spin as they fall and stay crisp on the lens.
   shape?: "dot" | "crystal";
+  // Draw behind the ground layers and trees (distant snow), instead of in front of everything.
+  behind?: boolean;
   // Flakes at full intensity.
   count: number;
   // Seconds to fall, slowest and fastest.
